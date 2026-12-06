@@ -17,3 +17,15 @@ export const colors = {
 } as const;
 
 export type ColorName = keyof typeof colors;
+
+// Cores de bloco (sem papel/tinta), pra sortear em cartões e botões.
+export const blockColors: string[] = [
+  colors.laranja,
+  colors.lavanda,
+  colors.areia,
+  colors.verde,
+  colors.limao,
+  colors.rosa,
+  colors.mostarda,
+  colors.ceu,
+];
