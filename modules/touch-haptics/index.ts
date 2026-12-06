@@ -1,5 +1,5 @@
 import TouchHaptics from "./src/TouchHapticsModule";
-import { SELECT, SWIPE } from "./src/patterns";
+import { HOLD, SELECT, SWIPE, TICK } from "./src/patterns";
 
 function play(ahap: string) {
   try {
@@ -11,3 +11,5 @@ function play(ahap: string) {
 
 export const selectHaptic = () => play(SELECT);
 export const swipeHaptic = () => play(SWIPE);
+export const tickHaptic = () => play(TICK);
+export const holdHaptic = () => play(HOLD);

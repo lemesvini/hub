@@ -73,6 +73,20 @@ export const SELECT = ahap([
   ]),
 ]);
 
+// Hold: entrou no scroll rápido. Zumbido grave que cresce e fecha num clique
+// seco — bem diferente do Select, pra não confundir com tap.
+export const HOLD = ahap([
+  continuous(0, 0.14, 1, 0.15),
+  intensityCurve([
+    [0, 0.15],
+    [0.14, 0.8],
+  ]),
+  transient(0.14, 1, 0.8),
+]);
+
+// Tick: batidinha curta e seca, pra cada item que passa no scroll rápido.
+export const TICK = ahap([transient(0, 0.45, 1)]);
+
 // Swipe: vibração contínua em ease out — cai rápido no começo e tem uma cauda longa.
 export const SWIPE = ahap([
   transient(0, 0.5, 0.4),

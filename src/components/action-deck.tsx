@@ -11,13 +11,15 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import type { SwipeDirection } from "./touchpad";
+import type { ScrollDirection, SwipeDirection } from "./touchpad";
 
 // Cima é sempre "voltar", então os botões só podem ficar nessas três bordas.
 export type ActionSlot = "left" | "right" | "down";
 
 /** Botão da moldura. Precisa de `icon`, `title` ou os dois. */
-export type DeckAction = {
+export type DeckButton = {
+  /** Borda onde o botão aparece. Cada posição aceita um botão só. */
+  position: ActionSlot;
   title?: string;
   icon?: SFSymbol;
   /** Fixa a cor do botão; sem ela, a cor é sorteada ao abrir. */
@@ -33,8 +35,24 @@ export type DeckItem = {
   icon?: SFSymbol;
   /** Fundo do quadrado quando o item usa `icon`. */
   color?: string;
-  actions?: Partial<Record<ActionSlot, DeckAction>>;
+  /** Todos opcionais: de 0 a 3 botões, um por posição. */
+  buttons?: DeckButton[];
 };
+
+type Slots = Partial<Record<ActionSlot, DeckButton>>;
+
+// Organiza a lista de botões por posição. Se duas usarem a mesma, fica o primeiro.
+function slotsOf(item: DeckItem | undefined): Slots {
+  const slots: Slots = {};
+  for (const button of item?.buttons ?? []) {
+    if (slots[button.position]) {
+      if (__DEV__) console.warn(`[deck] "${item?.key}" tem mais de um botão em "${button.position}"`);
+      continue;
+    }
+    slots[button.position] = button;
+  }
+  return slots;
+}
 
 type Mode = "browse" | "actions";
 
@@ -51,7 +69,8 @@ const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 /**
  * Máquina de estados do deck. Ligue `onSwipe`/`onTap` no <Touchpad>.
  *
- * browse:  ←/→ troca de item · tap abre os botões · ↑ chama onBack
+ * browse:  ←/→ troca de item · segurar 1s e arrastar ←/→ passa rápido
+ *          pelos itens · tap abre os botões · ↑ chama onBack
  * actions: ←/→/↓ foca o botão daquela borda · tap executa · ↑ fecha
  */
 export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
@@ -63,7 +82,7 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
   const [palette, setPalette] = useState<Palette>({});
 
   const item = items[index];
-  const actions = item?.actions ?? {};
+  const actions = slotsOf(item);
 
   function close() {
     setMode("browse");
@@ -86,6 +105,15 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
     if (actions[direction]) setFocused(direction);
   }
 
+  // Um passo do scroll rápido. Só no browse; devolve se o item mudou.
+  function onFastScroll(direction: ScrollDirection) {
+    if (mode !== "browse") return false;
+    const next = direction === "left" ? index + 1 : index - 1;
+    if (next < 0 || next >= items.length) return false;
+    setIndex(next);
+    return true;
+  }
+
   function onTap() {
     if (mode === "browse") {
       if (Object.keys(actions).length > 0) {
@@ -100,14 +128,14 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
     action?.onPress();
   }
 
-  return { index, item, mode, focused, palette, focusColor, onSwipe, onTap };
+  return { index, item, mode, focused, palette, focusColor, onSwipe, onTap, onFastScroll };
 }
 
 type Palette = Partial<Record<ActionSlot, string>>;
 
 // Uma cor de bloco diferente pra cada botão. Ficam fora do sorteio a cor de
 // foco (pra seleção sempre se destacar) e as cores já fixadas em `color`.
-function pickColors(actions: Partial<Record<ActionSlot, DeckAction>>, focusColor: string): Palette {
+function pickColors(actions: Slots, focusColor: string): Palette {
   const taken = [focusColor, ...Object.values(actions).map((a) => a?.color)];
   const pool = blockColors.filter((c) => !taken.includes(c));
   // Fisher–Yates
@@ -139,7 +167,7 @@ type ActionDeckProps = {
  */
 export function ActionDeck({ deck, style }: ActionDeckProps) {
   const { item, mode, focused, palette, focusColor } = deck;
-  const actions = item?.actions ?? {};
+  const actions = slotsOf(item);
   const open = mode === "actions";
 
   const left = useSide(open, actions.left, focused === "left", palette.left);
@@ -251,7 +279,7 @@ function ItemView({ item }: { item: DeckItem }) {
 // Largura animada (0 → BAR) e progresso do foco (0 → 1) de um lado da moldura.
 function useSide(
   open: boolean,
-  action: DeckAction | undefined,
+  action: DeckButton | undefined,
   focused: boolean,
   color: string | undefined,
 ) {
@@ -274,7 +302,7 @@ const SIDE_LABEL_LENGTH = 400;
  * (lê de baixo pra cima na esquerda, de cima pra baixo na direita).
  * Só ícone (sem título) não gira.
  */
-function ButtonLabel({ slot, action, side }: { slot: ActionSlot; action?: DeckAction; side: Side }) {
+function ButtonLabel({ slot, action, side }: { slot: ActionSlot; action?: DeckButton; side: Side }) {
   const animated = useAnimatedStyle(() => ({ opacity: side.width.value / BAR }));
   if (!action || (!action.icon && !action.title)) return null;
 

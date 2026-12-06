@@ -22,6 +22,7 @@ export default function Index() {
       <Touchpad
         onSwipe={deck.onSwipe}
         onTap={deck.onTap}
+        onFastScroll={deck.onFastScroll}
         style={{
           height: "39%",
           borderRadius: 50,
