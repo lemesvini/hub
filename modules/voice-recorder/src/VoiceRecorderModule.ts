@@ -19,9 +19,15 @@ export type TranscriptWord = {
   endMs: number;
 };
 
+export type TranscriptErrorEvent = {
+  message: string;
+};
+
 type VoiceRecorderEvents = {
   onLevel(event: LevelEvent): void;
   onTranscript(event: TranscriptEvent): void;
+  /** A transcrição parou no meio da gravação; o áudio continua. */
+  onTranscriptError(event: TranscriptErrorEvent): void;
   /** O sistema pausou a gravação (ligação, Siri, outro app). */
   onInterrupt(event: Record<string, never>): void;
 };
@@ -32,7 +38,10 @@ declare class VoiceRecorderModule extends NativeModule<VoiceRecorderEvents> {
    * Abre `fileUri` (file://, .m4a) e começa a gravar. Na primeira vez pode
    * demorar: baixa o modelo de transcrição do idioma.
    */
-  start(fileUri: string, locale: string): Promise<{ transcribing: boolean }>;
+  start(
+    fileUri: string,
+    locale: string,
+  ): Promise<{ transcribing: boolean; /** Por que não há transcrição. */ transcriptionError?: string }>;
   pause(): void;
   resume(): void;
   /** Fecha o arquivo. `words` traz o tempo de cada palavra no áudio. */

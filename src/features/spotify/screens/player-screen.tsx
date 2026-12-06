@@ -1,5 +1,4 @@
 import { Text } from "@/components/text";
-import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useState, type ReactNode } from "react";
@@ -7,6 +6,7 @@ import { ActivityIndicator, Pressable, useWindowDimensions, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PlaybackState } from "../api/types";
 import { login } from "../auth/auth";
+import { CD_CASE_RATIO, CdCase } from "../components/cd-case";
 import { DeviceList } from "../components/device-list";
 import { IconButton } from "../components/icon-button";
 import { ProgressBar } from "../components/progress-bar";
@@ -21,18 +21,27 @@ import {
   togglePlay,
 } from "../player/player-store";
 import { usePlayer } from "../player/use-player";
+import { useIslandSide } from "../use-island-side";
 
 const DIM = "rgba(255,255,255,0.55)";
-const PAD_V = 40;
+/** Margem até a borda da tela, igual em todos os lados. */
+const MARGIN = 24;
 
 /**
- * Player do Spotify no estilo do StandBy: fundo preto, capa à esquerda e, à
- * direita, faixa, ⏮ ⏯ ⏭ e progresso. Sempre em paisagem (a rota trava a
- * orientação no _layout e acompanha o giro entre os dois lados).
+ * Player do Spotify no estilo do StandBy: fundo preto, caixinha de CD com o
+ * disco girando de um lado e, do outro, faixa, ⏮ ⏯ ⏭ e progresso. Sempre em
+ * paisagem (a rota trava a orientação no _layout e acompanha o giro entre os
+ * dois lados).
+ *
+ * A caixinha fica sempre do lado oposto à Dynamic Island, e tudo tem a mesma
+ * margem até a borda. A ilha ocupa só o meio da altura, então a barra de cima
+ * (aparelho e fechar) e a de progresso passam por ela; só o miolo (faixa,
+ * controles, lista de aparelhos) ganha o recuo extra pra não ficar embaixo dela.
  */
 export function PlayerScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const island = useIslandSide();
   const player = usePlayer();
   const [picking, setPicking] = useState(false);
 
@@ -45,20 +54,27 @@ export function PlayerScreen() {
   );
 
   const playback = player.playback;
-  // Capa quadrada com a altura livre, sem passar de 40% da largura.
-  const coverSize = Math.max(0, Math.min(height - 2 * PAD_V, width * 0.4));
+  // Caixinha com toda a altura menos as margens, sem passar de metade da largura.
+  const caseHeight = Math.max(0, Math.min(height - 2 * MARGIN, (width * 0.5) / CD_CASE_RATIO));
+  const islandInset = Math.max(insets.left, insets.right, MARGIN);
+  // Recuo extra do miolo, além da margem, pra fugir da ilha. Dos dois lados,
+  // pra faixa e controles continuarem centralizados com a barra de progresso.
+  const middleInset = islandInset - MARGIN;
+  // Sem saber o lado da ilha (logo ao abrir, ou build sem o módulo), a
+  // caixinha também recua, porque a ilha pode estar do lado dela.
+  const caseSide = island ? MARGIN : islandInset;
 
   return (
     <View
       style={{
         flex: 1,
         backgroundColor: "#000",
-        flexDirection: "row",
+        // Ilha à esquerda: caixinha vai pra direita.
+        flexDirection: island === "left" ? "row-reverse" : "row",
         alignItems: "center",
-        gap: 44,
-        // Em paisagem a Dynamic Island fica num dos lados.
-        paddingLeft: Math.max(insets.left, 24) + 16,
-        paddingRight: Math.max(insets.right, 24) + 16,
+        gap: 2 * MARGIN,
+        paddingLeft: island === "left" ? MARGIN : caseSide,
+        paddingRight: island === "left" ? caseSide : MARGIN,
       }}>
       {player.status === "loading" ? (
         <Centered>
@@ -68,8 +84,8 @@ export function PlayerScreen() {
         <LoginPrompt />
       ) : (
         <>
-          <Cover url={coverOf(playback?.item)} size={coverSize} />
-          <View style={{ flex: 1, height: coverSize, justifyContent: "space-between" }}>
+          <CdCase url={coverOf(playback?.item)} height={caseHeight} spinning={!!playback?.is_playing} />
+          <View style={{ flex: 1, height: caseHeight, justifyContent: "space-between" }}>
             <TopBar
               playback={playback}
               onDevices={() => {
@@ -78,9 +94,10 @@ export function PlayerScreen() {
               }}
             />
             {playback?.item && !picking ? (
-              <NowPlaying playback={playback} />
+              <NowPlaying playback={playback} inset={middleInset} />
             ) : (
               <ChooseDevice
+                inset={middleInset}
                 title={playback ? "Tocar em" : "Nada tocando"}
                 onClose={playback ? () => setPicking(false) : undefined}
                 onSelect={(id) => {
@@ -108,28 +125,6 @@ function Centered({ children }: { children: ReactNode }) {
   return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16 }}>{children}</View>;
 }
 
-function Cover({ url, size }: { url?: string; size: number }) {
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 20,
-        borderCurve: "continuous",
-        overflow: "hidden",
-        backgroundColor: "#1C1C1E",
-        alignItems: "center",
-        justifyContent: "center",
-      }}>
-      {url ? (
-        <Image source={{ uri: url }} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={200} />
-      ) : (
-        <SymbolView name="music.note" size={64} weight="medium" tintColor="rgba(255,255,255,0.3)" />
-      )}
-    </View>
-  );
-}
-
 /** Aparelho (toque pra trocar) à esquerda, fechar à direita. Discretos, como no StandBy. */
 function TopBar({ playback, onDevices }: { playback: PlaybackState | null; onDevices: () => void }) {
   const device = playback?.device;
@@ -155,13 +150,14 @@ function TopBar({ playback, onDevices }: { playback: PlaybackState | null; onDev
   );
 }
 
-function NowPlaying({ playback }: { playback: PlaybackState }) {
+/** `inset` recua faixa e controles da ilha; o progresso vai de borda a borda. */
+function NowPlaying({ playback, inset }: { playback: PlaybackState; inset: number }) {
   const item = playback.item!;
   const disallows = playback.actions.disallows ?? {};
 
   return (
     <>
-      <View style={{ alignItems: "center", gap: 6 }}>
+      <View style={{ alignItems: "center", gap: 6, paddingHorizontal: inset }}>
         <Text numberOfLines={1} style={{ color: "#fff", fontSize: 26, fontWeight: "700" }}>
           {item.name}
         </Text>
@@ -170,7 +166,8 @@ function NowPlaying({ playback }: { playback: PlaybackState }) {
         </Text>
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 56 }}>
+      <View
+        style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 56, paddingHorizontal: inset }}>
         <IconButton icon="backward.fill" label="Anterior" size={34} disabled={disallows.skipping_prev} onPress={skipPrevious} />
         <IconButton
           icon={playback.is_playing ? "pause.fill" : "play.fill"}
@@ -189,16 +186,19 @@ function NowPlaying({ playback }: { playback: PlaybackState }) {
 
 function ChooseDevice({
   title,
+  inset,
   onSelect,
   onClose,
 }: {
   title: string;
+  /** Recuo da ilha: a lista ocupa o meio da altura, onde ela fica. */
+  inset: number;
   onSelect: (deviceId: string) => void;
   onClose?: () => void;
 }) {
   const { devices } = usePlayer();
   return (
-    <View style={{ flex: 1, gap: 12, marginTop: 16 }}>
+    <View style={{ flex: 1, gap: 12, marginTop: 16, paddingHorizontal: inset }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text style={{ color: "#fff", fontSize: 20, fontWeight: "700" }}>{title}</Text>
         <View style={{ flexDirection: "row", gap: 20 }}>

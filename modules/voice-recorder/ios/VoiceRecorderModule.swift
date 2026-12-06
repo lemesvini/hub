@@ -6,7 +6,7 @@ public class VoiceRecorderModule: Module {
   public func definition() -> ModuleDefinition {
     Name("VoiceRecorder")
 
-    Events("onLevel", "onTranscript", "onInterrupt")
+    Events("onLevel", "onTranscript", "onTranscriptError", "onInterrupt")
 
     OnCreate {
       self.recorder.onLevels = { [weak self] levels, durationMs in
@@ -14,6 +14,9 @@ public class VoiceRecorderModule: Module {
       }
       self.recorder.onTranscript = { [weak self] text in
         self?.sendEvent("onTranscript", ["text": text])
+      }
+      self.recorder.onTranscriptError = { [weak self] message in
+        self?.sendEvent("onTranscriptError", ["message": message])
       }
       self.recorder.onInterrupted = { [weak self] in
         self?.sendEvent("onInterrupt", [:])
@@ -30,12 +33,14 @@ public class VoiceRecorderModule: Module {
     }
 
     /// `fileUri` é um file:// (ex.: `File.uri` do expo-file-system).
-    AsyncFunction("start") { (fileUri: String, localeId: String) async throws -> [String: Bool] in
+    AsyncFunction("start") { (fileUri: String, localeId: String) async throws -> [String: Any] in
       guard let url = URL(string: fileUri), url.isFileURL else {
         throw InvalidFileUriException(fileUri)
       }
-      let transcribing = try await self.recorder.start(url: url, locale: Locale(identifier: localeId))
-      return ["transcribing": transcribing]
+      let result = try await self.recorder.start(url: url, locale: Locale(identifier: localeId))
+      var response: [String: Any] = ["transcribing": result.transcriptionError == nil]
+      if let error = result.transcriptionError { response["transcriptionError"] = error }
+      return response
     }
 
     Function("pause") {

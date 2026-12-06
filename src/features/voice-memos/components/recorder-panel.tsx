@@ -30,7 +30,7 @@ const LABELS: Record<RecorderStatus, string> = {
  * tem botões: pausar e salvar ficam no RecorderTouchpad.
  */
 export function RecorderPanel({ style }: { style?: StyleProp<ViewStyle> }) {
-  const { status, durationMs, transcript, error } = useRecorder();
+  const { status, durationMs, transcript, transcriptError, error } = useRecorder();
 
   return (
     <View
@@ -64,15 +64,39 @@ export function RecorderPanel({ style }: { style?: StyleProp<ViewStyle> }) {
         )}
       </View>
 
-      {/* Última linha: com ellipsis no começo, o fim do texto fica sempre visível. */}
+      {/* Altura fixa de 3 linhas pra onda não pular quando o texto cresce. */}
       <Text
-        numberOfLines={1}
-        ellipsizeMode="head"
-        style={{ color: "#fff", opacity: transcript ? 0.75 : 0.35, fontSize: 15 }}>
-        {transcript || (status === "preparing" ? "Preparando o microfone…" : "Fale algo…")}
+        numberOfLines={TRANSCRIPT_LINES}
+        style={{
+          color: "#fff",
+          opacity: transcript ? 0.85 : 0.35,
+          fontSize: 15,
+          lineHeight: TRANSCRIPT_LINE_HEIGHT,
+          height: TRANSCRIPT_LINES * TRANSCRIPT_LINE_HEIGHT,
+        }}>
+        {transcript
+          ? tail(transcript)
+          : status === "preparing"
+            ? "Preparando o microfone…"
+            : transcriptError
+              ? `Sem transcrição ao vivo: ${transcriptError}`
+              : "Fale algo…"}
       </Text>
     </View>
   );
+}
+
+const TRANSCRIPT_LINES = 3;
+const TRANSCRIPT_LINE_HEIGHT = 22;
+// Quanto cabe nas 3 linhas com a Unbounded (que é larga) a 15pt.
+const TRANSCRIPT_TAIL = 80;
+
+/** Fim do texto, cortado numa palavra: o que acabou de ser dito fica visível. */
+function tail(text: string) {
+  if (text.length <= TRANSCRIPT_TAIL) return text;
+  const cut = text.slice(-TRANSCRIPT_TAIL);
+  const space = cut.indexOf(" ");
+  return "…" + (space >= 0 ? cut.slice(space + 1) : cut);
 }
 
 function RecordingDot({ status }: { status: RecorderStatus }) {

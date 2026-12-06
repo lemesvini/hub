@@ -11,7 +11,8 @@
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
         "ITSAppUsesNonExemptEncryption": false,
-        "NSSpeechRecognitionUsageDescription": "O hub transcreve seus voice memos no próprio aparelho."
+        "NSSpeechRecognitionUsageDescription": "O hub transcreve seus voice memos no próprio aparelho.",
+        "NSPhotoLibraryUsageDescription": "O hub não acessa suas fotos. Esta permissão existe só porque uma biblioteca usada pelo app inclui esse recurso."
       },
       "bundleIdentifier": "com.lemesvini.hub",
       "runtimeVersion": {

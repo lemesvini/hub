@@ -27,9 +27,16 @@ final class VoiceRecorder: @unchecked Sendable {
     let transcript: Transcript
   }
 
+  /// `transcriptionError` diz por que não há transcrição; nil se ela subiu.
+  struct StartResult {
+    let transcriptionError: String?
+  }
+
   /// Volumes (0–1) a cada ~25 ms e a duração gravada até agora.
   var onLevels: (([Double], Double) -> Void)?
   var onTranscript: ((String) -> Void)?
+  /// A transcrição parou no meio da gravação (o áudio continua).
+  var onTranscriptError: ((String) -> Void)?
   /// O sistema pausou a gravação (ligação, Siri, outro app pegou o áudio).
   var onInterrupted: (() -> Void)?
 
@@ -72,20 +79,25 @@ final class VoiceRecorder: @unchecked Sendable {
 
   // MARK: - Controle
 
-  /// Abre o arquivo, prepara a transcrição e começa a capturar. Devolve se a
-  /// transcrição está ativa; sem ela, só o áudio é gravado.
-  func start(url: URL, locale: Locale) async throws -> Bool {
+  /// Abre o arquivo, prepara a transcrição e começa a capturar. Sem
+  /// transcrição, só o áudio é gravado, e o resultado diz o motivo.
+  func start(url: URL, locale: Locale) async throws -> StartResult {
     guard !isActive else { throw RecorderError.alreadyRecording }
 
     // Antes de abrir o microfone: na primeira vez o modelo do idioma é baixado.
     var transcriber: LiveTranscriber?
+    var transcriptionError: String? = "precisa do iOS 26"
     if #available(iOS 26.0, *) {
       do {
-        transcriber = try await SpeechAnalyzerTranscriber.start(locale: locale) { [weak self] text in
-          self?.onTranscript?(text)
-        }
+        transcriber = try await SpeechAnalyzerTranscriber.start(
+          locale: locale,
+          onText: { [weak self] text in self?.onTranscript?(text) },
+          onFailure: { [weak self] message in self?.onTranscriptError?(message) }
+        )
+        transcriptionError = nil
       } catch {
         print("[voice-recorder] gravando sem transcrição: \(error)")
+        transcriptionError = error.localizedDescription
       }
     }
 
@@ -118,7 +130,7 @@ final class VoiceRecorder: @unchecked Sendable {
       try startEngine()
       isActive = true
       observeSession()
-      return transcriber != nil
+      return StartResult(transcriptionError: transcriptionError)
     } catch {
       _ = await transcriber?.finish()
       teardown()

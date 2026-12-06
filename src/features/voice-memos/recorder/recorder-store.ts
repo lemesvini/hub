@@ -1,3 +1,4 @@
+import { Alert, Linking } from "react-native";
 import VoiceRecorder from "../../../../modules/voice-recorder";
 import { insertMemo } from "../storage/db";
 import { audioFile, ensureMemosDir } from "../storage/files";
@@ -9,6 +10,8 @@ export type RecorderState = {
   /** Duração gravada; atualiza uma vez por segundo. */
   durationMs: number;
   transcript: string;
+  /** Por que não há transcrição ao vivo; a gravação segue só com o áudio. */
+  transcriptError: string | null;
   error: string | null;
 };
 
@@ -17,7 +20,13 @@ const LOCALE = "pt-BR";
 const SAVED_MS = 1600;
 const ERROR_MS = 2500;
 
-const initial: RecorderState = { status: "idle", durationMs: 0, transcript: "", error: null };
+const initial: RecorderState = {
+  status: "idle",
+  durationMs: 0,
+  transcript: "",
+  transcriptError: null,
+  error: null,
+};
 
 // Estado fora do React: o item do deck chama startRecording() direto no onPress.
 let state = initial;
@@ -55,6 +64,10 @@ function listen() {
       }
     }),
     VoiceRecorder.addListener("onTranscript", ({ text }) => setState({ transcript: text })),
+    VoiceRecorder.addListener("onTranscriptError", ({ message }) => {
+      console.warn("[voice-memos] transcrição parou:", message);
+      setState({ transcriptError: message });
+    }),
     VoiceRecorder.addListener("onInterrupt", () => {
       if (state.status === "recording") setState({ status: "paused" });
     }),
@@ -86,6 +99,33 @@ function newId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Confere microfone e reconhecimento de fala (pede na primeira vez) e mostra
+ * o resultado num alerta. Se faltar algo, oferece abrir os Ajustes.
+ */
+export async function checkPermissions() {
+  try {
+    const { microphone, speech } = await VoiceRecorder.requestPermissions();
+    if (microphone && speech) {
+      Alert.alert("Tudo certo", "Microfone e transcrição liberados.");
+      return;
+    }
+    const missing = [!microphone && "microfone", !speech && "reconhecimento de fala"].filter(Boolean);
+    Alert.alert(
+      "Falta permissão",
+      `Sem acesso a ${missing.join(" e ")}. ${
+        microphone ? "Dá pra gravar, mas sem transcrição." : "Sem microfone não dá pra gravar."
+      }`,
+      [
+        { text: "Agora não", style: "cancel" },
+        { text: "Abrir Ajustes", onPress: () => void Linking.openSettings() },
+      ],
+    );
+  } catch (error) {
+    Alert.alert("Erro ao checar permissões", error instanceof Error ? error.message : String(error));
+  }
+}
+
 export async function startRecording() {
   if (state.status !== "idle" || resetTimer) return;
   resetLevels();
@@ -99,8 +139,9 @@ export async function startRecording() {
     const id = newId();
     current = { id, audioFile: `${id}.m4a`, createdAt: Date.now() };
     listen();
-    await VoiceRecorder.start(audioFile(current.audioFile).uri, LOCALE);
-    setState({ status: "recording" });
+    const { transcriptionError } = await VoiceRecorder.start(audioFile(current.audioFile).uri, LOCALE);
+    if (transcriptionError) console.warn("[voice-memos] sem transcrição:", transcriptionError);
+    setState({ status: "recording", transcriptError: transcriptionError ?? null });
   } catch (error) {
     fail(error);
   }

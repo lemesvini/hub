@@ -27,7 +27,13 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, statusBarHidden: true, orientation: "portrait" }}>
         <Stack.Screen
           name="spotify"
-          options={{ orientation: "landscape", animation: "fade", contentStyle: { backgroundColor: "#000" } }}
+          // A caixinha de CD desce até 16 pt da borda; o indicador de home some sozinho.
+          options={{
+            orientation: "landscape",
+            animation: "fade",
+            autoHideHomeIndicator: true,
+            contentStyle: { backgroundColor: "#000" },
+          }}
         />
       </Stack>
     </GestureHandlerRootView>

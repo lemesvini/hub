@@ -33,12 +33,73 @@ protocol LiveTranscriber: AnyObject {
 enum TranscriberError: LocalizedError {
   case unsupportedLocale(String)
   case noAudioFormat
+  case unavailable([String])
 
   var errorDescription: String? {
     switch self {
-    case .unsupportedLocale(let id): return "Transcrição indisponível para \(id)"
-    case .noAudioFormat: return "Sem formato de áudio compatível com a transcrição"
+    case .unsupportedLocale(let id): return "idioma \(id) não suportado"
+    case .noAudioFormat: return "sem formato de áudio compatível"
+    case .unavailable(let reasons): return reasons.joined(separator: " · ")
     }
+  }
+}
+
+/// O módulo de transcrição em uso. O SpeechTranscriber é o melhor, mas não
+/// existe em todo aparelho (`isAvailable`); o DictationTranscriber é o
+/// substituto que a Apple indica pra esses casos.
+@available(iOS 26.0, *)
+private enum Engine {
+  case speech(SpeechTranscriber)
+  case dictation(DictationTranscriber)
+
+  var module: any SpeechModule {
+    switch self {
+    case .speech(let module): return module
+    case .dictation(let module): return module
+    }
+  }
+
+  var name: String {
+    switch self {
+    case .speech: return "SpeechTranscriber"
+    case .dictation: return "DictationTranscriber"
+    }
+  }
+
+  /// Candidatos em ordem de preferência.
+  static func candidates(for locale: Locale) async -> (engines: [Engine], skipped: [String]) {
+    var engines: [Engine] = []
+    var skipped: [String] = []
+
+    if !SpeechTranscriber.isAvailable {
+      skipped.append("SpeechTranscriber indisponível neste aparelho")
+    } else if let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
+      engines.append(.speech(SpeechTranscriber(
+        locale: supported,
+        transcriptionOptions: [],
+        // fastResults: o texto provisório sai mais cedo, que é o que o painel
+        // ao vivo precisa.
+        reportingOptions: [.volatileResults, .fastResults],
+        // Marca cada trecho do texto com o intervalo do áudio de onde ele saiu.
+        attributeOptions: [.audioTimeRange]
+      )))
+    } else {
+      skipped.append("SpeechTranscriber: " + TranscriberError.unsupportedLocale(locale.identifier).localizedDescription)
+    }
+
+    if let supported = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
+      engines.append(.dictation(DictationTranscriber(
+        locale: supported,
+        contentHints: [],
+        transcriptionOptions: [.punctuation],
+        reportingOptions: [.volatileResults, .frequentFinalization],
+        attributeOptions: [.audioTimeRange]
+      )))
+    } else {
+      skipped.append("DictationTranscriber: " + TranscriberError.unsupportedLocale(locale.identifier).localizedDescription)
+    }
+
+    return (engines, skipped)
   }
 }
 
@@ -50,6 +111,8 @@ final class SpeechAnalyzerTranscriber: LiveTranscriber, @unchecked Sendable {
   private let analyzer: SpeechAnalyzer
   private let input: AsyncStream<AnalyzerInput>.Continuation
   private var resultsTask: Task<Void, Never>?
+  /// Fecha a entrada de propósito; erro depois disso não é falha.
+  private var finishing = false
 
   private let lock = NSLock()
   // Trechos fechados (`isFinal`) e o trecho ainda em revisão.
@@ -67,37 +130,64 @@ final class SpeechAnalyzerTranscriber: LiveTranscriber, @unchecked Sendable {
   }
 
   /// Prepara o modelo do idioma (baixa na primeira vez) e começa a ouvir.
-  static func start(locale: Locale, onText: @escaping @Sendable (String) -> Void) async throws -> SpeechAnalyzerTranscriber {
-    guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
-      throw TranscriberError.unsupportedLocale(locale.identifier)
+  /// Tenta o SpeechTranscriber e, se ele não subir, o DictationTranscriber.
+  /// `onFailure` avisa se a transcrição parar no meio da gravação.
+  static func start(
+    locale: Locale,
+    onText: @escaping @Sendable (String) -> Void,
+    onFailure: @escaping @Sendable (String) -> Void
+  ) async throws -> SpeechAnalyzerTranscriber {
+    let (engines, skipped) = await Engine.candidates(for: locale)
+    var reasons = skipped
+    for engine in engines {
+      do {
+        let session = try await start(engine, onText: onText, onFailure: onFailure)
+        print("[voice-recorder] transcrevendo com \(engine.name)")
+        return session
+      } catch {
+        reasons.append("\(engine.name): \(error.localizedDescription)")
+      }
     }
-    let transcriber = SpeechTranscriber(
-      locale: supported,
-      transcriptionOptions: [],
-      reportingOptions: [.volatileResults],
-      // Marca cada trecho do texto com o intervalo do áudio de onde ele saiu.
-      attributeOptions: [.audioTimeRange]
-    )
-    if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+    throw TranscriberError.unavailable(reasons)
+  }
+
+  private static func start(
+    _ engine: Engine,
+    onText: @escaping @Sendable (String) -> Void,
+    onFailure: @escaping @Sendable (String) -> Void
+  ) async throws -> SpeechAnalyzerTranscriber {
+    let modules = [engine.module]
+    if let request = try await AssetInventory.assetInstallationRequest(supporting: modules) {
       try await request.downloadAndInstall()
     }
-    guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+    guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else {
       throw TranscriberError.noAudioFormat
     }
 
-    let analyzer = SpeechAnalyzer(modules: [transcriber])
+    let analyzer = SpeechAnalyzer(modules: modules)
+    // Carrega o modelo agora, e não no primeiro buffer: sem isso o começo da
+    // fala demora a aparecer.
+    try await analyzer.prepareToAnalyze(in: format)
+
     let (stream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
     let session = SpeechAnalyzerTranscriber(format: format, analyzer: analyzer, input: continuation)
 
+    let handle: @Sendable (AttributedString, Bool) -> Void = { text, isFinal in
+      let words = isFinal ? Self.words(in: text) : []
+      onText(session.update(String(text.characters), words: words, isFinal: isFinal))
+    }
+    // Começa a ler os resultados antes de mandar áudio, pra não perder nada.
     session.resultsTask = Task {
       do {
-        for try await result in transcriber.results {
-          let text = String(result.text.characters)
-          let words = result.isFinal ? Self.words(in: result.text) : []
-          onText(session.update(text, words: words, isFinal: result.isFinal))
+        switch engine {
+        case .speech(let module):
+          for try await result in module.results { handle(result.text, result.isFinal) }
+        case .dictation(let module):
+          for try await result in module.results { handle(result.text, result.isFinal) }
         }
       } catch {
         print("[voice-recorder] transcrição parou: \(error)")
+        if !session.isFinishing { onFailure(error.localizedDescription) }
       }
     }
 
@@ -105,11 +195,19 @@ final class SpeechAnalyzerTranscriber: LiveTranscriber, @unchecked Sendable {
     return session
   }
 
+  private var isFinishing: Bool {
+    lock.withLock { finishing }
+  }
+
   func append(_ buffer: AVAudioPCMBuffer) {
+    // O conversor às vezes devolve um buffer vazio (o resampler guarda
+    // amostras); não tem o que analisar nele.
+    guard buffer.frameLength > 0 else { return }
     input.yield(AnalyzerInput(buffer: buffer))
   }
 
   func finish() async -> Transcript {
+    lock.withLock { finishing = true }
     input.finish()
     do {
       try await analyzer.finalizeAndFinishThroughEndOfInput()
