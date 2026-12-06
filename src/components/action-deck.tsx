@@ -270,7 +270,8 @@ const SIDE_LABEL_LENGTH = 400;
 
 /**
  * Ícone e/ou título do botão. Nos laterais, o conteúdo gira 90° com o topo
- * das letras virado pro meio do deck: +90° na esquerda, -90° na direita.
+ * das letras virado pra borda do deck: -90° na esquerda, +90° na direita
+ * (lê de baixo pra cima na esquerda, de cima pra baixo na direita).
  * Só ícone (sem título) não gira.
  */
 function ButtonLabel({ slot, action, side }: { slot: ActionSlot; action?: DeckAction; side: Side }) {
@@ -314,7 +315,7 @@ function ButtonLabel({ slot, action, side }: { slot: ActionSlot; action?: DeckAc
             alignItems: "center",
             justifyContent: "center",
             gap: 6,
-            transform: [{ rotate: slot === "left" ? "90deg" : "-90deg" }],
+            transform: [{ rotate: slot === "left" ? "-90deg" : "90deg" }],
           }}>
           {content}
         </View>
