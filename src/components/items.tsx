@@ -2,7 +2,8 @@ import type { DeckItem } from "@/components/action-deck";
 import { useSpotifyItem } from "@/features/spotify";
 import { voiceMemosItem } from "@/features/voice-memos";
 
-// Itens do deck. Cada um tem `image` (png via require) ou `icon` (SF Symbol),
+// Itens do deck. Cada um tem `image` (png/gif via require) ou `icon` (SF Symbol),
+// `title` (topo) e `description` (base) opcionais — texto ou componente —
 // e de 0 a 3 botões em `buttons`. Cada botão diz sua `position`
 // ("left" | "right" | "down") e tem `icon` e/ou `title`.
 // É um hook porque alguns itens mudam com o estado (ex.: Login → Sair).

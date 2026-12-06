@@ -1,5 +1,6 @@
 import type { DeckItem } from "@/components/action-deck";
 import { router } from "expo-router";
+import { VoiceMemosDescription, VoiceMemosTitle } from "./components/deck-title";
 import { checkPermissions, startRecording } from "./recorder/recorder-store";
 
 /**
@@ -8,8 +9,9 @@ import { checkPermissions, startRecording } from "./recorder/recorder-store";
  */
 export const voiceMemosItem: DeckItem = {
   key: "voice-memos",
-  // title: "Voice Memos",
-  image: require("../../../assets/voicememos.png"),
+  title: VoiceMemosTitle,
+  description: VoiceMemosDescription,
+  image: require("../../../assets/microfone-girando.gif"),
   buttons: [
     { position: "left", icon: "checkmark.shield", title: "Permissões", onPress: () => void checkPermissions() },
     { position: "right", icon: "list.bullet", title: "Memos", onPress: () => router.push("/voice-memos") },

@@ -4,6 +4,7 @@ import { Touchpad } from "@/components/touchpad";
 import { RecorderPanel, RecorderTouchpad, useRecorder } from "@/features/voice-memos";
 import { colors } from "@/theme/colors";
 import { View, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const canvasMargin = 4;
 
@@ -12,6 +13,11 @@ const deckStyle: ViewStyle = {
   marginTop: canvasMargin,
   marginHorizontal: canvasMargin,
 };
+
+// No iPhone 15 a Dynamic Island termina 11pt acima do fim da safe area.
+const ISLAND_TO_INSET = 11;
+// Respiro entre a ilha e o título do deck.
+const TITLE_GAP = 4;
 
 const touchpadStyle: ViewStyle = {
   height: "39%",
@@ -22,6 +28,8 @@ const touchpadStyle: ViewStyle = {
 
 export default function Index() {
   const deck = useActionDeck(useDeckItems());
+  // Título logo abaixo da Dynamic Island, em coordenadas do deck.
+  const titleTop = useSafeAreaInsets().top - ISLAND_TO_INSET + TITLE_GAP - canvasMargin;
   // Gravando (ou mostrando a confirmação), o painel e o touchpad da gravação
   // tomam o lugar do deck e do touchpad normal.
   const recording = useRecorder().status !== "idle";
@@ -35,7 +43,7 @@ export default function Index() {
         </>
       ) : (
         <>
-          <ActionDeck deck={deck} style={deckStyle} />
+          <ActionDeck deck={deck} style={deckStyle} titleTop={titleTop} />
           <Touchpad
             onSwipe={deck.onSwipe}
             onTap={deck.onTap}

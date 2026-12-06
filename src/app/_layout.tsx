@@ -31,6 +31,8 @@ export default function RootLayout() {
           options={{
             orientation: "landscape",
             animation: "fade",
+            // Sair só pelo X: ele gira pra retrato antes de voltar (ver PlayerScreen).
+            gestureEnabled: false,
             autoHideHomeIndicator: true,
             contentStyle: { backgroundColor: "#000" },
           }}

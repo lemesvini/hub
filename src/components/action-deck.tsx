@@ -2,8 +2,8 @@ import { Text } from "@/components/text";
 import { blockColors, colors } from "@/theme/colors";
 import { Image, type ImageSource } from "expo-image";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { useEffect, useRef, useState } from "react";
-import { View, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -29,10 +29,16 @@ export type DeckButton = {
   onPress: () => void;
 };
 
-/** Item do deck. Use `image` (png via require) ou `icon` (SF Symbol). */
+/** Texto simples ou um componente próprio (logo, status ao vivo etc.). */
+export type DeckText = string | ComponentType;
+
+/** Item do deck. Use `image` (png/gif via require) ou `icon` (SF Symbol). */
 export type DeckItem = {
   key: string;
-  title?: string;
+  /** Fica no topo do deck, acima da imagem. */
+  title?: DeckText;
+  /** Fica embaixo, logo acima do botão de baixo. */
+  description?: DeckText;
   image?: ImageSource | number;
   icon?: SFSymbol;
   /** Fundo do quadrado quando o item usa `icon`. */
@@ -152,7 +158,7 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
     }, PRESS_MS);
   }
 
-  return { index, item, mode, focused, pressed, palette, focusColor, onSwipe, onTap, onFastScroll };
+  return { items, index, item, mode, focused, pressed, palette, focusColor, onSwipe, onTap, onFastScroll };
 }
 
 type Palette = Partial<Record<ActionSlot, string>>;
@@ -179,6 +185,8 @@ function pickColors(actions: Slots, focusColor: string): Palette {
 type ActionDeckProps = {
   deck: ReturnType<typeof useActionDeck>;
   style?: StyleProp<ViewStyle>;
+  /** Distância do título ao topo do deck. */
+  titleTop?: number;
 };
 
 /**
@@ -189,10 +197,12 @@ type ActionDeckProps = {
  * borderRadius, o iOS corta cada canto na diagonal, no meio da curva — é isso
  * que divide o canto entre o botão do lado e o de baixo.
  */
-export function ActionDeck({ deck, style }: ActionDeckProps) {
-  const { item, mode, focused, pressed, palette, focusColor } = deck;
+export function ActionDeck({ deck, style, titleTop = TITLE_TOP }: ActionDeckProps) {
+  const { items, index, item, mode, focused, pressed, palette, focusColor } = deck;
   const actions = slotsOf(item);
   const open = mode === "actions";
+  // Largura de uma página do carrossel; só se sabe depois do primeiro layout.
+  const [width, setWidth] = useState(0);
 
   const openTo = open ? BAR : 0;
   const openWidth = useDerivedValue<number>(() => withSpring(openTo, SPRING), [openTo]);
@@ -224,8 +234,9 @@ export function ActionDeck({ deck, style }: ActionDeckProps) {
           justifyContent: "center",
         },
         style,
-      ]}>
-      {item && <ItemView item={item} />}
+      ]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 && <Carousel items={items} index={index} width={width} titleTop={titleTop} />}
 
       {/* {open && !focused && (
         <Text
@@ -282,30 +293,96 @@ const GAP = 6;
 // 385 de largura − 100 das barras = 285.
 const TILE = 240;
 
+// Título e descrição ficam por cima, presos ao topo e à base; a imagem segue
+// centralizada sozinha. A descrição fica logo acima do botão de baixo aberto.
+const TITLE_TOP = 40;
+const DESCRIPTION_BOTTOM = GAP + BAR + 6;
+
+function DeckTextView({ text: Content, style }: { text: DeckText; style: TextStyle }) {
+  if (typeof Content === "string") {
+    return (
+      <Text numberOfLines={1} style={style}>
+        {Content}
+      </Text>
+    );
+  }
+  return <Content />;
+}
+
+// Mola do carrossel: chega rápido e quase sem rebote, pra o scroll rápido
+// (vários itens seguidos) não ficar balançando.
+const CAROUSEL_SPRING = { damping: 24, stiffness: 210, mass: 0.9 };
+
+/**
+ * Todos os itens lado a lado, cada um com a largura do deck. Trocar de item
+ * desliza a faixa inteira: o próximo entra por um lado enquanto o atual sai
+ * pelo outro. O overflow do deck corta o que está fora.
+ */
+function Carousel({
+  items,
+  index,
+  width,
+  titleTop,
+}: {
+  items: DeckItem[];
+  index: number;
+  width: number;
+  titleTop: number;
+}) {
+  const offset = -index * width;
+  const x = useDerivedValue(() => withSpring(offset, CAROUSEL_SPRING), [offset]);
+  const animated = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        { position: "absolute", top: 0, bottom: 0, left: 0, width: width * items.length, flexDirection: "row" },
+        animated,
+      ]}>
+      {items.map((item) => (
+        <Page key={item.key} item={item} width={width} titleTop={titleTop} />
+      ))}
+    </Animated.View>
+  );
+}
+
+function Page({ item, width, titleTop }: { item: DeckItem; width: number; titleTop: number }) {
+  return (
+    <View style={{ width, height: "100%", alignItems: "center", justifyContent: "center" }}>
+      <ItemView item={item} />
+      {item.title && (
+        <View style={{ position: "absolute", top: titleTop, left: 0, right: 0, alignItems: "center" }}>
+          <DeckTextView text={item.title} style={{ color: "#fff", fontSize: 24, fontWeight: "700" }} />
+        </View>
+      )}
+      {item.description && (
+        <View style={{ position: "absolute", bottom: DESCRIPTION_BOTTOM, left: 0, right: 0, alignItems: "center" }}>
+          <DeckTextView text={item.description} style={{ color: "#9A9A9A", fontSize: 11 }} />
+        </View>
+      )}
+    </View>
+  );
+}
+
 function ItemView({ item }: { item: DeckItem }) {
   return (
-    <View style={{ alignItems: "center", gap: 20 }}>
-      <View
-        style={{
-          width: TILE,
-          height: TILE,
-          borderRadius: TILE * 0.26,
-          borderCurve: "continuous",
-          overflow: "hidden",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: item.image ? undefined : (item.color ?? "#1C1C1E"),
-        }}>
-        {item.image ? (
-          <Image source={item.image} style={{ width: "100%", height: "100%" }} contentFit="cover" />
-        ) : item.icon ? (
-          <SymbolView name={item.icon} size={TILE * 0.46} weight="medium" tintColor="#fff" />
-        ) : null}
-      </View>
-      {/* Sem título, só o quadrado fica no layout e ele centraliza sozinho. */}
-      {item.title && (
-        <Text style={{ color: "#fff", fontSize: 20, fontWeight: "600" }}>{item.title}</Text>
-      )}
+    <View
+      style={{
+        width: TILE,
+        height: TILE,
+        borderRadius: TILE * 0.26,
+        borderCurve: "continuous",
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: item.image ? undefined : (item.color ?? "#1C1C1E"),
+      }}>
+      {item.image ? (
+        <Image source={item.image} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+      ) : item.icon ? (
+        <SymbolView name={item.icon} size={TILE * 0.46} weight="medium" tintColor="#fff" />
+      ) : null}
     </View>
   );
 }

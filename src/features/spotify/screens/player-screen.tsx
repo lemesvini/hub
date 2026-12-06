@@ -1,7 +1,7 @@
 import { Text } from "@/components/text";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useNavigation } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PlaybackState } from "../api/types";
@@ -53,6 +53,29 @@ export function PlayerScreen() {
     }, []),
   );
 
+  // Ao fechar, gira pra retrato ainda aqui (com a tela toda preta) e só então
+  // volta: senão o native-stack revela o deck em paisagem e gira depois.
+  const navigation = useNavigation();
+  const [closing, setClosing] = useState(false);
+  const wentBack = useRef(false);
+  const close = useCallback(() => {
+    setClosing(true);
+    navigation.setOptions({ orientation: "portrait" });
+  }, [navigation]);
+
+  useEffect(() => {
+    if (!closing) return;
+    const back = () => {
+      if (wentBack.current) return;
+      wentBack.current = true;
+      router.back();
+    };
+    if (height > width) return back();
+    // Recuo caso o giro não aconteça (ou não mude as dimensões).
+    const t = setTimeout(back, 800);
+    return () => clearTimeout(t);
+  }, [closing, width, height]);
+
   const playback = player.playback;
   // Caixinha com toda a altura menos as margens, sem passar de metade da largura.
   const caseHeight = Math.max(0, Math.min(height - 2 * MARGIN, (width * 0.5) / CD_CASE_RATIO));
@@ -63,6 +86,8 @@ export function PlayerScreen() {
   // Sem saber o lado da ilha (logo ao abrir, ou build sem o módulo), a
   // caixinha também recua, porque a ilha pode estar do lado dela.
   const caseSide = island ? MARGIN : islandInset;
+
+  if (closing) return <View style={{ flex: 1, backgroundColor: "#000" }} />;
 
   return (
     <View
@@ -88,6 +113,7 @@ export function PlayerScreen() {
           <View style={{ flex: 1, height: caseHeight, justifyContent: "space-between" }}>
             <TopBar
               playback={playback}
+              onClose={close}
               onDevices={() => {
                 setPicking(true);
                 void refreshDevices();
@@ -126,7 +152,15 @@ function Centered({ children }: { children: ReactNode }) {
 }
 
 /** Aparelho (toque pra trocar) à esquerda, fechar à direita. Discretos, como no StandBy. */
-function TopBar({ playback, onDevices }: { playback: PlaybackState | null; onDevices: () => void }) {
+function TopBar({
+  playback,
+  onDevices,
+  onClose,
+}: {
+  playback: PlaybackState | null;
+  onDevices: () => void;
+  onClose: () => void;
+}) {
   const device = playback?.device;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -145,7 +179,7 @@ function TopBar({ playback, onDevices }: { playback: PlaybackState | null; onDev
       ) : (
         <View />
       )}
-      <IconButton icon="xmark" label="Fechar player" size={18} color={DIM} onPress={() => router.back()} />
+      <IconButton icon="xmark" label="Fechar player" size={18} color={DIM} onPress={onClose} />
     </View>
   );
 }

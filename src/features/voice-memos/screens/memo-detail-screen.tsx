@@ -9,6 +9,7 @@ import { CircleButton, ScreenHeader } from "../components/screen-header";
 import { Scrubber } from "../components/scrubber";
 import { TranscriptView } from "../components/transcript-view";
 import { formatDate } from "../format";
+import { showExportMenu } from "../share";
 import { deleteMemo, getMemoSync } from "../storage/db";
 import { audioFile } from "../storage/files";
 import type { VoiceMemo } from "../types";
@@ -93,6 +94,11 @@ function MemoDetail({ memo }: { memo: VoiceMemo }) {
         right={
           <View style={{ flexDirection: "row", gap: 8 }}>
             <CircleButton icon="trash" label="Apagar" onPress={confirmDelete} />
+            <CircleButton
+              icon="square.and.arrow.up"
+              label="Exportar"
+              onPress={() => showExportMenu(memo)}
+            />
             <CircleButton
               icon={status.playing ? "pause.fill" : "play.fill"}
               label={status.playing ? "Pausar" : "Tocar"}

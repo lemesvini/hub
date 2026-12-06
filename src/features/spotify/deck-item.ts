@@ -3,10 +3,11 @@ import { router } from "expo-router";
 import { Alert } from "react-native";
 import { getCurrentUser } from "./api/user";
 import { login, logout } from "./auth/auth";
+import { PlayerDescription, PlayerTitle } from "./components/deck-title";
 import { getSnapshot as getSession } from "./auth/session-store";
 import { useSpotifyLoggedIn } from "./player/use-player";
 
-const image = require("../../../assets/spotify.png");
+const image = require("../../../assets/discman-girando.gif");
 
 /**
  * Item do deck. ← Login/Sair (troca conforme a sessão) · → mostra num alerta
@@ -17,6 +18,8 @@ export function useSpotifyItem(): DeckItem {
   const loggedIn = useSpotifyLoggedIn();
   return {
     key: "spotify",
+    title: PlayerTitle,
+    description: PlayerDescription,
     image,
     buttons: [
       loggedIn
