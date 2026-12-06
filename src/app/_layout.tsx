@@ -21,7 +21,15 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       {/* Com UIViewControllerBasedStatusBarAppearance = YES, quem controla a
           status bar é cada tela do Stack — o <StatusBar hidden /> é ignorado. */}
-      <Stack screenOptions={{ headerShown: false, statusBarHidden: true }} />
+      {/* O app é retrato; só o player do Spotify gira pra paisagem (os dois
+          lados, acompanhando o aparelho). Precisa de "orientation": "default"
+          no app.json pra o iOS declarar suporte a paisagem. */}
+      <Stack screenOptions={{ headerShown: false, statusBarHidden: true, orientation: "portrait" }}>
+        <Stack.Screen
+          name="spotify"
+          options={{ orientation: "landscape", animation: "fade", contentStyle: { backgroundColor: "#000" } }}
+        />
+      </Stack>
     </GestureHandlerRootView>
   );
 }

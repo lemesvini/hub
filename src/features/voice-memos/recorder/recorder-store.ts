@@ -1,0 +1,148 @@
+import VoiceRecorder from "../../../../modules/voice-recorder";
+import { insertMemo } from "../storage/db";
+import { audioFile, ensureMemosDir } from "../storage/files";
+import type { RecorderStatus } from "../types";
+import { pushLevels, resetLevels } from "./animated-values";
+
+export type RecorderState = {
+  status: RecorderStatus;
+  /** Duração gravada; atualiza uma vez por segundo. */
+  durationMs: number;
+  transcript: string;
+  error: string | null;
+};
+
+const LOCALE = "pt-BR";
+// Quanto tempo a confirmação (ou o erro) fica no painel antes de voltar pro deck.
+const SAVED_MS = 1600;
+const ERROR_MS = 2500;
+
+const initial: RecorderState = { status: "idle", durationMs: 0, transcript: "", error: null };
+
+// Estado fora do React: o item do deck chama startRecording() direto no onPress.
+let state = initial;
+const listeners = new Set<() => void>();
+
+function setState(patch: Partial<RecorderState>) {
+  state = { ...state, ...patch };
+  for (const listener of listeners) listener();
+}
+
+export function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getSnapshot() {
+  return state;
+}
+
+type Subscription = ReturnType<typeof VoiceRecorder.addListener>;
+
+let current: { id: string; audioFile: string; createdAt: number } | null = null;
+let subscriptions: Subscription[] = [];
+let resetTimer: ReturnType<typeof setTimeout> | null = null;
+
+function listen() {
+  subscriptions = [
+    VoiceRecorder.addListener("onLevel", ({ levels, durationMs }) => {
+      pushLevels(levels);
+      // Só re-renderiza quando muda o segundo.
+      if (Math.floor(durationMs / 1000) !== Math.floor(state.durationMs / 1000)) {
+        setState({ durationMs });
+      }
+    }),
+    VoiceRecorder.addListener("onTranscript", ({ text }) => setState({ transcript: text })),
+    VoiceRecorder.addListener("onInterrupt", () => {
+      if (state.status === "recording") setState({ status: "paused" });
+    }),
+  ];
+}
+
+function unlisten() {
+  for (const subscription of subscriptions) subscription.remove();
+  subscriptions = [];
+}
+
+function backToIdleIn(ms: number) {
+  resetTimer = setTimeout(() => {
+    resetTimer = null;
+    resetLevels();
+    setState(initial);
+  }, ms);
+}
+
+function fail(error: unknown) {
+  unlisten();
+  current = null;
+  console.warn("[voice-memos]", error);
+  setState({ status: "error", error: error instanceof Error ? error.message : String(error) });
+  backToIdleIn(ERROR_MS);
+}
+
+function newId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export async function startRecording() {
+  if (state.status !== "idle" || resetTimer) return;
+  resetLevels();
+  setState({ ...initial, status: "preparing" });
+
+  try {
+    const { microphone } = await VoiceRecorder.requestPermissions();
+    if (!microphone) throw new Error("Sem acesso ao microfone. Libere em Ajustes.");
+
+    ensureMemosDir();
+    const id = newId();
+    current = { id, audioFile: `${id}.m4a`, createdAt: Date.now() };
+    listen();
+    await VoiceRecorder.start(audioFile(current.audioFile).uri, LOCALE);
+    setState({ status: "recording" });
+  } catch (error) {
+    fail(error);
+  }
+}
+
+export function togglePause() {
+  try {
+    if (state.status === "recording") {
+      VoiceRecorder.pause();
+      setState({ status: "paused" });
+    } else if (state.status === "paused") {
+      VoiceRecorder.resume();
+      setState({ status: "recording" });
+    }
+  } catch (error) {
+    // Ex.: retomar no meio de uma ligação. Continua pausado.
+    console.warn("[voice-memos]", error);
+  }
+}
+
+export async function saveRecording() {
+  const memo = current;
+  if (!memo || (state.status !== "recording" && state.status !== "paused")) return;
+  setState({ status: "saving" });
+
+  try {
+    const result = await VoiceRecorder.stop();
+    unlisten();
+    // A transcrição final sai do finalize; se vier vazia, fica a do ao vivo.
+    const transcript = result.transcript || state.transcript;
+    await insertMemo({
+      id: memo.id,
+      createdAt: memo.createdAt,
+      durationMs: result.durationMs,
+      audioFile: memo.audioFile,
+      transcript,
+      words: result.words,
+    });
+    current = null;
+    setState({ status: "saved", durationMs: result.durationMs, transcript });
+    backToIdleIn(SAVED_MS);
+  } catch (error) {
+    fail(error);
+  }
+}

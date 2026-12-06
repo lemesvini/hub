@@ -177,7 +177,7 @@ export function ActionDeck({ deck, style }: ActionDeckProps) {
   const frameStyle = useAnimatedStyle(() => ({
     // Borda de cima transparente, só pra o iOS cortar a ponta de cima dos
     // botões laterais na diagonal do canto, igual embaixo.
-    borderTopWidth: Math.max(left.width.value, right.width.value),
+    borderTopWidth: left.width.value,
     borderLeftWidth: left.width.value,
     borderRightWidth: right.width.value,
     borderBottomWidth: down.width.value,
@@ -230,7 +230,8 @@ export function ActionDeck({ deck, style }: ActionDeckProps) {
         ]}
       />
 
-      {/* Faixas pretas na diagonal dos cantos, separando os botões. */}
+      {/* Faixas pretas na diagonal dos cantos, separando os botões. Ficam
+          mesmo quando falta o vizinho, pra o botão ter sempre o mesmo corte. */}
       {actions.left && <Seam corner="topLeft" open={open} />}
       {actions.right && <Seam corner="topRight" open={open} />}
       {(actions.left || actions.down) && <Seam corner="bottomLeft" open={open} />}
@@ -246,7 +247,8 @@ export function ActionDeck({ deck, style }: ActionDeckProps) {
 const RADIUS = 50;
 // Espaço preto entre a moldura e a borda do deck, e entre um botão e outro.
 const GAP = 6;
-const TILE = 140;
+// Cabe entre as barras laterais abertas (2 × (GAP + BAR)) no iPhone em retrato.
+const TILE = 200;
 
 function ItemView({ item }: { item: DeckItem }) {
   return (
@@ -255,7 +257,7 @@ function ItemView({ item }: { item: DeckItem }) {
         style={{
           width: TILE,
           height: TILE,
-          borderRadius: 36,
+          borderRadius: TILE * 0.26,
           borderCurve: "continuous",
           overflow: "hidden",
           alignItems: "center",
@@ -265,7 +267,7 @@ function ItemView({ item }: { item: DeckItem }) {
         {item.image ? (
           <Image source={item.image} style={{ width: "100%", height: "100%" }} contentFit="cover" />
         ) : item.icon ? (
-          <SymbolView name={item.icon} size={64} weight="medium" tintColor="#fff" />
+          <SymbolView name={item.icon} size={TILE * 0.46} weight="medium" tintColor="#fff" />
         ) : null}
       </View>
       {/* Sem título, só o quadrado fica no layout e ele centraliza sozinho. */}
@@ -276,18 +278,23 @@ function ItemView({ item }: { item: DeckItem }) {
   );
 }
 
+const TRANSPARENT = "rgba(0,0,0,0)";
+
 // Largura animada (0 → BAR) e progresso do foco (0 → 1) de um lado da moldura.
+// Lado sem botão abre com a mesma largura, só que transparente: assim o iOS
+// corta todos os cantos na diagonal e cada botão tem sempre o mesmo formato,
+// em vez de contornar o canto quando falta o vizinho.
 function useSide(
   open: boolean,
   action: DeckButton | undefined,
   focused: boolean,
   color: string | undefined,
 ) {
-  const widthTo = open && action ? BAR : 0;
+  const widthTo = open ? BAR : 0;
   const focusTo = focused ? 1 : 0;
   const width = useDerivedValue(() => withSpring(widthTo, SPRING), [widthTo]);
   const focus = useDerivedValue(() => withTiming(focusTo, { duration: 160 }), [focusTo]);
-  return { width, focus, base: color ?? colors.areia };
+  return { width, focus, base: action ? (color ?? colors.areia) : TRANSPARENT };
 }
 
 type Side = ReturnType<typeof useSide>;

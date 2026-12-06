@@ -29,17 +29,20 @@ type TouchpadProps = {
 const MIN_SWIPE_DISTANCE = 40;
 const MIN_SWIPE_VELOCITY = 500;
 
-// Scroll rápido: segura parado por HOLD_MS e arrasta pro lado. Quanto mais
-// longe do ponto onde ativou, menor o intervalo entre um item e outro.
+// Scroll rápido: segura parado por HOLD_MS e arrasta pro lado. Funciona como
+// segurar uma tecla: o primeiro item troca na hora, espera REPEAT_DELAY_MS e
+// aí repete. Quanto mais longe do ponto onde ativou, menor o intervalo.
 const HOLD_MS = 400;
-const DEAD_ZONE = 8; // até aqui, parado
-const RAMP = 60; // distância (além da zona morta) até a velocidade máxima
-const SLOWEST_MS = 120;
-const FASTEST_MS = 30;
+const DEAD_ZONE = 12; // até aqui, parado
+const REPEAT_DELAY_MS = 350; // pausa depois do primeiro item, pra dar pra parar em um
+const RAMP = 90; // distância (além da zona morta) até a velocidade máxima
+const SLOWEST_MS = 200;
+const FASTEST_MS = 40;
 
 function stepInterval(offset: number) {
   const t = Math.min((Math.abs(offset) - DEAD_ZONE) / RAMP, 1);
-  return SLOWEST_MS + (FASTEST_MS - SLOWEST_MS) * t;
+  // Ease-in: perto do centro fica devagar e controlável; acelera mais no fim.
+  return SLOWEST_MS + (FASTEST_MS - SLOWEST_MS) * t * t;
 }
 
 export function Touchpad({ onSwipe, onTap, onFastScroll, style, children }: TouchpadProps) {
@@ -53,11 +56,18 @@ export function Touchpad({ onSwipe, onTap, onFastScroll, style, children }: Touc
   const offsetX = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const active = useRef(false);
+  // Direção da sequência atual; null = parado na zona morta.
+  const runDirection = useRef<ScrollDirection | null>(null);
+
+  function clearTimer() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }
 
   function stopScroll() {
     active.current = false;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+    runDirection.current = null;
+    clearTimer();
   }
 
   // Anda um item e agenda o próximo. Dentro da zona morta, fica ocioso até o
@@ -66,12 +76,16 @@ export function Touchpad({ onSwipe, onTap, onFastScroll, style, children }: Touc
     timer.current = null;
     const offset = offsetX.current;
     if (!active.current || Math.abs(offset) < DEAD_ZONE) return;
-    const moved = onFastScrollRef.current?.(offset < 0 ? "left" : "right");
+    const direction = offset < 0 ? "left" : "right";
+    const first = runDirection.current !== direction;
+    runDirection.current = direction;
+    const moved = onFastScrollRef.current?.(direction);
     if (moved) tickHaptic();
-    timer.current = setTimeout(scrollTick, stepInterval(offset));
+    timer.current = setTimeout(scrollTick, first ? REPEAT_DELAY_MS : stepInterval(offset));
   }
 
-  useEffect(() => stopScroll, []);
+  // Desmontou no meio do scroll: não deixa o timer rodando.
+  useEffect(() => () => clearTimeout(timer.current ?? undefined), []);
 
   const pan = usePanGesture({
     minDistance: 10,
@@ -106,9 +120,21 @@ export function Touchpad({ onSwipe, onTap, onFastScroll, style, children }: Touc
       holdHaptic();
     },
     onUpdate: (e) => {
-      offsetX.current = e.translationX - originX.current;
-      // Saiu da zona morta e não tem passo agendado: troca na hora.
-      if (active.current && !timer.current) scrollTick();
+      const offset = e.translationX - originX.current;
+      offsetX.current = offset;
+      if (!active.current) return;
+      if (Math.abs(offset) < DEAD_ZONE) {
+        // Voltou pro centro: para e recomeça do zero na próxima saída.
+        runDirection.current = null;
+        clearTimer();
+        return;
+      }
+      // Saiu da zona morta (ou virou de lado): troca na hora.
+      const direction = offset < 0 ? "left" : "right";
+      if (direction !== runDirection.current) {
+        clearTimer();
+        scrollTick();
+      }
     },
     onFinalize: stopScroll,
   });

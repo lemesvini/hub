@@ -2,16 +2,16 @@
   "expo": {
     "name": "hub",
     "slug": "hub",
-    "version": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "version": "1.1.0",
+    "orientation": "default",
+    "icon": "./assets/hubIcon.png",
     "scheme": "hub",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSpeechRecognitionUsageDescription": "O hub transcreve seus voice memos no próprio aparelho."
       },
       "bundleIdentifier": "com.lemesvini.hub",
       "runtimeVersion": {
@@ -42,11 +42,18 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#0F0F0F"
         }
-      ]
+      ],
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "O hub usa o microfone para gravar voice memos.",
+          "enableBackgroundRecording": true
+        }
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
