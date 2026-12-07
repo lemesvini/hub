@@ -5,8 +5,10 @@ import {
   GestureDetector,
   useCompetingGestures,
   usePanGesture,
+  useSimultaneousGestures,
   useTapGesture,
 } from "react-native-gesture-handler";
+import { useTouchGlow } from "@/components/touch-glow";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { selectHaptic, swipeHaptic, tickHaptic } from "../../../../modules/touch-haptics";
 import { beginScan, closeRadio, endScan, scanBy, togglePlay } from "../radio-store";
@@ -78,11 +80,14 @@ export function RadioTouchpad({ style }: { style?: StyleProp<ViewStyle> }) {
   });
 
   // Mexeu o dedo → arrasto; soltou parado → toque.
-  const gesture = useCompetingGestures(pan, tap);
+  const actions = useCompetingGestures(pan, tap);
+  const { gesture: glowGesture, glow } = useTouchGlow();
+  const gesture = useSimultaneousGestures(glowGesture, actions);
 
   return (
     <GestureDetector gesture={gesture}>
-      <View style={[{ alignItems: "center", justifyContent: "center" }, style]}>
+      <View style={[{ alignItems: "center", justifyContent: "center", overflow: "hidden" }, style]}>
+        {glow}
         <Animated.View pointerEvents="none" style={[{ alignItems: "center", gap: 6 }, hintStyle]}>
           {/* <Text style={{ color: colors.tinta2, fontSize: 13 }}>toque para {playing ? "pausar" : "ouvir"}</Text>
           <Text style={{ color: colors.tinta2, fontSize: 13 }}>← → sintonizar</Text>

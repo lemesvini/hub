@@ -6,8 +6,10 @@ import {
   GestureDetector,
   useCompetingGestures,
   useLongPressGesture,
+  useSimultaneousGestures,
   useTapGesture,
 } from "react-native-gesture-handler";
+import { useTouchGlow } from "@/components/touch-glow";
 import { Easing, withDelay, withTiming } from "react-native-reanimated";
 import { holdHaptic, selectHaptic, tickHaptic } from "../../../../modules/touch-haptics";
 import { holdProgress } from "../recorder/animated-values";
@@ -80,11 +82,14 @@ export function RecorderTouchpad({ style }: { style?: StyleProp<ViewStyle> }) {
   });
 
   // Soltou rápido → tap; segurou HOLD_MS → salvar. Entre os dois, não faz nada.
-  const gesture = useCompetingGestures(tap, hold);
+  const actions = useCompetingGestures(tap, hold);
+  const { gesture: glowGesture, glow } = useTouchGlow();
+  const gesture = useSimultaneousGestures(glowGesture, actions);
 
   return (
     <GestureDetector gesture={gesture}>
-      <View style={[{ alignItems: "center", justifyContent: "center" }, style]}>
+      <View style={[{ alignItems: "center", justifyContent: "center", overflow: "hidden" }, style]}>
+        {glow}
         {canControl && (
           <View style={{ alignItems: "center", gap: 6 }}>
             <Text style={{ color: colors.tinta2, fontSize: 13 }}>

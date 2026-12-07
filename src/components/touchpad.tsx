@@ -6,8 +6,10 @@ import {
   GestureDetector,
   useCompetingGestures,
   usePanGesture,
+  useSimultaneousGestures,
   useTapGesture,
 } from "react-native-gesture-handler";
+import { useTouchGlow } from "./touch-glow";
 
 export type SwipeDirection = "left" | "right" | "up" | "down";
 export type ScrollDirection = "left" | "right";
@@ -150,11 +152,16 @@ export function Touchpad({ onSwipe, onTap, onFastScroll, style, children }: Touc
 
   // O primeiro que ativar vence: mexeu o dedo -> pan; soltou parado -> tap;
   // segurou parado HOLD_MS -> scroll rápido.
-  const gesture = useCompetingGestures(pan, tap, fastScroll);
+  const actions = useCompetingGestures(pan, tap, fastScroll);
+  const { gesture: glowGesture, glow } = useTouchGlow();
+  const gesture = useSimultaneousGestures(glowGesture, actions);
 
   return (
     <GestureDetector gesture={gesture}>
-      <View style={style}>{children}</View>
+      <View style={[{ overflow: "hidden" }, style]}>
+        {glow}
+        {children}
+      </View>
     </GestureDetector>
   );
 }
