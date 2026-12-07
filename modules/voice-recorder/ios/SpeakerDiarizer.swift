@@ -66,7 +66,8 @@ actor SpeakerDiarizer {
   }
 
   /// Pasta `DiarizationModels` dentro do app (a que contém
-  /// `speaker-diarization-coreml/`), empacotada pelo podspec.
+  /// `speaker-diarization/`), empacotada pelo podspec. O nome da subpasta é o
+  /// `Repo.diarizer.folderName` do FluidAudio: o nome do repo sem "-coreml".
   private static func modelsDirectory() throws -> URL {
     for bundle in [Bundle.main, Bundle(for: BundleToken.self)] {
       if let url = bundle.url(forResource: "DiarizationModels", withExtension: nil) {

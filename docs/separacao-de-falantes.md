@@ -93,9 +93,9 @@ O que o pipeline offline carrega *(código do FluidAudio: `ModelNames.OfflineDia
 Total ~22 MB. O maior arquivo tem 13 MB, então dá pra **commitar direto no repositório**, sem Git LFS.
 
 - [ ] Ler em `ModelNames.swift` da versão instalada a **revisão fixada** do repo do diarizer (`Repo.diarizer`, propriedade `revision`; no commit lido era `df2625ac79a7ac6b65ad868fee6d80f320da4232`) e baixar os arquivos **dessa revisão**. Sugestão: CLI do Hugging Face, `hf download FluidInference/speaker-diarization-coreml --revision <rev> --include "Segmentation.mlmodelc/*" "FBank.mlmodelc/*" "Embedding.mlmodelc/*" "PldaRho.mlmodelc/*" "plda-parameters.json" --local-dir <pasta>` (comando da doc do `huggingface_hub`; conferir o nome e as opções na versão instalada). Cada `.mlmodelc` é uma pasta com `coremldata.bin`, `model.mil`, `metadata.json`, `analytics/` e `weights/`; manter tudo.
-- [ ] Guardar em `modules/voice-recorder/ios/DiarizationModels/speaker-diarization-coreml/`. O nome da subpasta importa: o loader procura `<diretório>/speaker-diarization-coreml/<modelo>.mlmodelc` *(código do FluidAudio: `ModelHub.loadModelsOnce` usa `repo.folderName`)*.
+- [ ] Guardar em `modules/voice-recorder/ios/DiarizationModels/speaker-diarization/`. O nome da subpasta importa: o loader procura `<diretório>/speaker-diarization/<modelo>.mlmodelc` *(código do FluidAudio: `ModelHub.loadModelsOnce` usa `repo.folderName`, que para o diarizer é o nome do repo sem "-coreml"; não confundir com `repo.name`)*.
 - [ ] Criar nessa mesma subpasta o arquivo `.fluidaudio-revision` contendo só a revisão fixada. Sem ele, o FluidAudio acha que o cache está desatualizado e, em modo offline, recusa carregar *(código do FluidAudio: `ModelCache.matchesRevision`; detalhe interno, não é API documentada)*.
-- [ ] Empacotar a pasta como recurso no `VoiceRecorder.podspec` **mantendo a estrutura de pastas e o arquivo oculto** (ex.: `s.resources` apontando pra pasta `DiarizationModels`, não pra um glob). Depois do build, conferir dentro do `.app` (`ls -la`) que existem `DiarizationModels/speaker-diarization-coreml/` com os 4 `.mlmodelc`, o JSON e o `.fluidaudio-revision`.
+- [ ] Empacotar a pasta como recurso no `VoiceRecorder.podspec` **mantendo a estrutura de pastas e o arquivo oculto** (ex.: `s.resources` apontando pra pasta `DiarizationModels`, não pra um glob). Depois do build, conferir dentro do `.app` (`ls -la`) que existem `DiarizationModels/speaker-diarization/` com os 4 `.mlmodelc`, o JSON e o `.fluidaudio-revision`.
 - [ ] Não colocar `*.mlmodelc` no `.gitignore`.
 
 ### 1c. Código Swift
@@ -106,7 +106,7 @@ Total ~22 MB. O maior arquivo tem 13 MB, então dá pra **commitar direto no rep
   - Passos *(doc do FluidAudio, exemplo do README, com o `directory` do código)*:
     ```swift
     ModelHub.offlineMode = true
-    let modelsDir = /* URL da pasta DiarizationModels dentro do bundle (a que contém speaker-diarization-coreml/) */
+    let modelsDir = /* URL da pasta DiarizationModels dentro do bundle (a que contém speaker-diarization/) */
     let config = OfflineDiarizerConfig()
     let manager = OfflineDiarizerManager(config: config)
     try await manager.prepareModels(directory: modelsDir)
