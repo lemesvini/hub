@@ -19,6 +19,14 @@ export type TranscriptWord = {
   endMs: number;
 };
 
+export type SpeakerSegment = {
+  /** 0, 1, 2… na ordem em que cada pessoa fala pela primeira vez. */
+  speaker: number;
+  /** Início e fim do trecho no arquivo gravado (mesma base de TranscriptWord). */
+  startMs: number;
+  endMs: number;
+};
+
 export type TranscriptErrorEvent = {
   message: string;
 };
@@ -48,6 +56,11 @@ declare class VoiceRecorderModule extends NativeModule<VoiceRecorderEvents> {
   stop(): Promise<{ durationMs: number; transcript: string; words: TranscriptWord[] }>;
   /** Para e apaga o arquivo. */
   cancel(): Promise<void>;
+  /**
+   * Separa quem fala em cada trecho de um memo já gravado (`fileUri`, file://).
+   * Roda no aparelho, sem rede. Áudio com menos de 3 s devolve lista vazia.
+   */
+  diarize(fileUri: string): Promise<SpeakerSegment[]>;
 }
 
 export default requireNativeModule<VoiceRecorderModule>("VoiceRecorder");

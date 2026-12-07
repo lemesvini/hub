@@ -63,6 +63,14 @@ public class VoiceRecorderModule: Module {
     AsyncFunction("cancel") { () async in
       await self.recorder.cancel()
     }
+
+    /// Separa quem fala em cada trecho de um memo já gravado (`fileUri`, file://).
+    AsyncFunction("diarize") { (fileUri: String) async throws -> [[String: Any]] in
+      guard let url = URL(string: fileUri), url.isFileURL else {
+        throw InvalidFileUriException(fileUri)
+      }
+      return try await SpeakerDiarizer.shared.diarize(url: url).map(\.dictionary)
+    }
   }
 }
 

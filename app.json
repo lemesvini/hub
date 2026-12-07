@@ -17,12 +17,16 @@
         },
         "NSSpeechRecognitionUsageDescription": "O hub transcreve seus voice memos no próprio aparelho.",
         "NSPhotoLibraryUsageDescription": "O hub não acessa suas fotos. Esta permissão existe só porque uma biblioteca usada pelo app inclui esse recurso.",
-        "UIBackgroundModes": ["audio", "voip"]
+        "UIBackgroundModes": [
+          "audio",
+          "voip"
+        ]
       },
       "entitlements": {
         "aps-environment": "development"
       },
       "bundleIdentifier": "com.lemesvini.hub",
+      "deploymentTarget": "17.0",
       "runtimeVersion": {
         "policy": "appVersion"
       }
@@ -76,7 +80,22 @@
           "enableBackgroundRecording": true
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "./modules/voice-recorder/app.plugin.js",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "extraPods": [
+              {
+                "name": "FluidAudio",
+                "git": "https://github.com/FluidInference/FluidAudio.git",
+                "tag": "v0.18.5"
+              }
+            ]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
