@@ -2,7 +2,7 @@
   "expo": {
     "name": "hub",
     "slug": "hub",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "orientation": "default",
     "icon": "./assets/hubIcon.png",
     "scheme": "hub",
@@ -11,6 +11,10 @@
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
         "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSAllowsArbitraryLoadsForMedia": true
+        },
         "NSSpeechRecognitionUsageDescription": "O hub transcreve seus voice memos no próprio aparelho.",
         "NSPhotoLibraryUsageDescription": "O hub não acessa suas fotos. Esta permissão existe só porque uma biblioteca usada pelo app inclui esse recurso."
       },

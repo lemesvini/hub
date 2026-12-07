@@ -1,8 +1,10 @@
 import { ActionDeck, useActionDeck } from "@/components/action-deck";
 import { useDeckItems } from "@/components/items";
 import { Touchpad } from "@/components/touchpad";
+import { RadioPanel, RadioTouchpad, stopRadio, useRadio } from "@/features/radio";
 import { RecorderPanel, RecorderTouchpad, useRecorder } from "@/features/voice-memos";
 import { colors } from "@/theme/colors";
+import { useEffect } from "react";
 import { View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -33,6 +35,14 @@ export default function Index() {
   // Gravando (ou mostrando a confirmação), o painel e o touchpad da gravação
   // tomam o lugar do deck e do touchpad normal.
   const recording = useRecorder().status !== "idle";
+  // Com o rádio aberto, o painel do dial toma o lugar do deck e o touchpad
+  // vira sintonia.
+  const radioOpen = useRadio().open;
+
+  // O gravador assume a sessão de áudio: o rádio desliga antes.
+  useEffect(() => {
+    if (recording) stopRadio();
+  }, [recording]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.papel }}>
@@ -40,6 +50,11 @@ export default function Index() {
         <>
           <RecorderPanel style={deckStyle} />
           <RecorderTouchpad style={touchpadStyle} />
+        </>
+      ) : radioOpen ? (
+        <>
+          <RadioPanel style={deckStyle} titleTop={titleTop} />
+          <RadioTouchpad style={touchpadStyle} />
         </>
       ) : (
         <>

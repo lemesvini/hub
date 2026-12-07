@@ -1,4 +1,5 @@
 import type { DeckItem } from "@/components/action-deck";
+import { useRadioItem } from "@/features/radio";
 import { useSpotifyItem } from "@/features/spotify";
 import { voiceMemosItem } from "@/features/voice-memos";
 
@@ -8,7 +9,7 @@ import { voiceMemosItem } from "@/features/voice-memos";
 // ("left" | "right" | "down") e tem `icon` e/ou `title`.
 // É um hook porque alguns itens mudam com o estado (ex.: Login → Sair).
 export function useDeckItems(): DeckItem[] {
-  return [voiceMemosItem, useSpotifyItem()];
+  return [voiceMemosItem, useSpotifyItem(), useRadioItem()];
 }
 
 // // Os onPress destes ainda são provisórios.

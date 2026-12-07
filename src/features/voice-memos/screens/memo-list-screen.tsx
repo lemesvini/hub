@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MemoRow, MemoSeparator } from "../components/memo-row";
-import { ScreenHeader } from "../components/screen-header";
+import { ScreenHeader } from "@/components/screen-header";
 import { listMemos } from "../storage/db";
 import type { VoiceMemo } from "../types";
 

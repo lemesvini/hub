@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CircleButton, ScreenHeader } from "../components/screen-header";
+import { CircleButton, ScreenHeader } from "@/components/screen-header";
 import { Scrubber } from "../components/scrubber";
 import { TranscriptView } from "../components/transcript-view";
 import { formatDate } from "../format";
