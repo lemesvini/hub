@@ -5,14 +5,17 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Animated, {
+  Easing,
   interpolateColor,
   useAnimatedStyle,
   useDerivedValue,
+  useSharedValue,
   withSequence,
   withSpring,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import type { ScrollDirection, SwipeDirection } from "./touchpad";
 
 // Cima é sempre "voltar", então os botões só podem ficar nessas três bordas.
@@ -45,6 +48,10 @@ export type DeckItem = {
   color?: string;
   /** Todos opcionais: de 0 a 3 botões, um por posição. */
   buttons?: DeckButton[];
+  /** Item sem botões: o toque chama isso direto (ex.: abrir os minigames). */
+  onPress?: () => void;
+  /** Ao tocar, o conteúdo do item sobe até sumir antes de chamar `onPress`. */
+  liftOnPress?: boolean;
 };
 
 type Slots = Partial<Record<ActionSlot, DeckButton>>;
@@ -97,6 +104,12 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Sorteada cada vez que os botões abrem; fica igual enquanto fecham.
   const [palette, setPalette] = useState<Palette>({});
+  // Item subindo pra fora antes do onPress (liftOnPress); ignora gestos.
+  const [lifting, setLifting] = useState<string | null>(null);
+  // Item que subiu e ainda não voltou: quando o deck aparecer de novo (o
+  // onPress tirou ele da tela), o conteúdo desce de volta pro lugar.
+  const [landing, setLanding] = useState<string | null>(null);
+  const busy = !!lifting || !!landing;
 
   useEffect(() => () => clearTimeout(pressTimer.current ?? undefined), []);
 
@@ -109,7 +122,7 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
   }
 
   function onSwipe(direction: SwipeDirection) {
-    if (pressed) return;
+    if (pressed || busy) return;
     if (direction === "up") {
       if (mode === "actions") close();
       else options?.onBack?.();
@@ -129,7 +142,7 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
   // Um passo do scroll rápido. Só no browse; devolve se o item mudou.
   // Ao contrário do swipe: arrastar pra direita avança.
   function onFastScroll(direction: ScrollDirection) {
-    if (mode !== "browse") return false;
+    if (mode !== "browse" || busy) return false;
     const next = direction === "right" ? index + 1 : index - 1;
     if (next < 0 || next >= items.length) return false;
     setIndex(next);
@@ -137,11 +150,15 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
   }
 
   function onTap() {
-    if (pressed) return;
+    if (pressed || busy) return;
     if (mode === "browse") {
       if (Object.keys(actions).length > 0) {
         setPalette(pickColors(actions, focusColor));
         setMode("actions");
+      } else if (item?.liftOnPress && item.onPress) {
+        setLifting(item.key);
+      } else {
+        item?.onPress?.();
       }
       return;
     }
@@ -161,7 +178,35 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
     }, PRESS_MS);
   }
 
-  return { items, index, item, mode, focused, pressed, palette, focusColor, onSwipe, onTap, onFastScroll };
+  // Fim da subida: chama o onPress do item (no mesmo render, o deck costuma sair da tela).
+  function onLifted() {
+    const lifted = items.find((i) => i.key === lifting);
+    setLifting(null);
+    setLanding(lifting);
+    lifted?.onPress?.();
+  }
+
+  function onLanded() {
+    setLanding(null);
+  }
+
+  return {
+    items,
+    index,
+    item,
+    mode,
+    focused,
+    pressed,
+    palette,
+    focusColor,
+    lifting,
+    onLifted,
+    landing,
+    onLanded,
+    onSwipe,
+    onTap,
+    onFastScroll,
+  };
 }
 
 type Palette = Partial<Record<ActionSlot, string>>;
@@ -201,11 +246,11 @@ type ActionDeckProps = {
  * que divide o canto entre o botão do lado e o de baixo.
  */
 export function ActionDeck({ deck, style, titleTop = TITLE_TOP }: ActionDeckProps) {
-  const { items, index, item, mode, focused, pressed, palette, focusColor } = deck;
+  const { items, index, item, mode, focused, pressed, palette, focusColor, lifting, onLifted, landing, onLanded } = deck;
   const actions = slotsOf(item);
   const open = mode === "actions";
   // Largura de uma página do carrossel; só se sabe depois do primeiro layout.
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
 
   const openTo = open ? BAR : 0;
   const openWidth = useDerivedValue<number>(() => withSpring(openTo, SPRING), [openTo]);
@@ -238,8 +283,20 @@ export function ActionDeck({ deck, style, titleTop = TITLE_TOP }: ActionDeckProp
         },
         style,
       ]}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {width > 0 && <Carousel items={items} index={index} width={width} titleTop={titleTop} />}
+      onLayout={(e) => setSize(e.nativeEvent.layout)}>
+      {size.width > 0 && (
+        <Carousel
+          items={items}
+          index={index}
+          width={size.width}
+          height={size.height}
+          titleTop={titleTop}
+          lifting={lifting}
+          onLifted={onLifted}
+          landing={landing}
+          onLanded={onLanded}
+        />
+      )}
 
       {/* {open && !focused && (
         <Text
@@ -326,12 +383,22 @@ function Carousel({
   items,
   index,
   width,
+  height,
   titleTop,
+  lifting,
+  onLifted,
+  landing,
+  onLanded,
 }: {
   items: DeckItem[];
   index: number;
   width: number;
+  height: number;
   titleTop: number;
+  lifting: string | null;
+  onLifted: () => void;
+  landing: string | null;
+  onLanded: () => void;
 }) {
   const offset = -index * width;
   const x = useDerivedValue(() => withSpring(offset, CAROUSEL_SPRING), [offset]);
@@ -345,15 +412,69 @@ function Carousel({
         animated,
       ]}>
       {items.map((item) => (
-        <Page key={item.key} item={item} width={width} titleTop={titleTop} />
+        <Page
+          key={item.key}
+          item={item}
+          width={width}
+          height={height}
+          titleTop={titleTop}
+          lifting={lifting === item.key}
+          onLifted={onLifted}
+          landing={landing === item.key}
+          onLanded={onLanded}
+        />
       ))}
     </Animated.View>
   );
 }
 
-function Page({ item, width, titleTop }: { item: DeckItem; width: number; titleTop: number }) {
+// Subida do liftOnPress: acelera pra cima, como se fosse puxado pra fora.
+// A volta é o reverso: entra rápido e desacelera até parar no lugar.
+const LIFT_MS = 460;
+
+function Page({
+  item,
+  width,
+  height,
+  titleTop,
+  lifting,
+  onLifted,
+  landing,
+  onLanded,
+}: {
+  item: DeckItem;
+  width: number;
+  height: number;
+  titleTop: number;
+  lifting: boolean;
+  onLifted: () => void;
+  landing: boolean;
+  onLanded: () => void;
+}) {
+  // Voltando, o conteúdo já nasce lá em cima, fora da tela.
+  const lift = useSharedValue(landing ? 1 : 0);
+  useEffect(() => {
+    if (!lifting) return;
+    lift.set(
+      withTiming(1, { duration: LIFT_MS, easing: Easing.in(Easing.cubic) }, (finished) => {
+        if (finished) scheduleOnRN(onLifted);
+      }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lifting]);
+  useEffect(() => {
+    if (!landing) return;
+    lift.set(
+      withTiming(0, { duration: LIFT_MS, easing: Easing.out(Easing.cubic) }, (finished) => {
+        if (finished) scheduleOnRN(onLanded);
+      }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landing]);
+  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -height * lift.value }] }));
+
   return (
-    <View style={{ width, height: "100%", alignItems: "center", justifyContent: "center" }}>
+    <Animated.View style={[{ width, height: "100%", alignItems: "center", justifyContent: "center" }, liftStyle]}>
       <ItemView item={item} />
       {item.title && (
         <View style={{ position: "absolute", top: titleTop, left: 0, right: 0, alignItems: "center" }}>
@@ -365,7 +486,7 @@ function Page({ item, width, titleTop }: { item: DeckItem; width: number; titleT
           <DeckTextView text={item.description} style={{ color: "#9A9A9A", fontSize: 11 }} />
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

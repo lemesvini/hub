@@ -2,6 +2,7 @@ import { ActionDeck, useActionDeck } from "@/components/action-deck";
 import { useDeckItems } from "@/components/items";
 import { Touchpad } from "@/components/touchpad";
 import { TimerPanel, TimerTouchpad, useFakeCall } from "@/features/fake-call";
+import { MinigamesView, useMinigames } from "@/features/minigames";
 import { RadioPanel, RadioTouchpad, stopRadio, useRadio } from "@/features/radio";
 import { RecorderPanel, RecorderTouchpad, useRecorder } from "@/features/voice-memos";
 import { colors } from "@/theme/colors";
@@ -41,6 +42,8 @@ export default function Index() {
   const radioOpen = useRadio().open;
   // Escolhendo os minutos da chamada falsa, o seletor toma o lugar do deck.
   const timerOpen = useFakeCall().pickerOpen;
+  // Minigames: o deck cresce e vira tela de jogo, o touchpad vira controle.
+  const minigamesOpen = useMinigames().open;
 
   // O gravador assume a sessão de áudio: o rádio desliga antes.
   useEffect(() => {
@@ -59,6 +62,8 @@ export default function Index() {
           <RadioPanel style={deckStyle} titleTop={titleTop} />
           <RadioTouchpad style={touchpadStyle} />
         </>
+      ) : minigamesOpen ? (
+        <MinigamesView titleTop={titleTop} />
       ) : timerOpen ? (
         <>
           <TimerPanel style={deckStyle} titleTop={titleTop} />
