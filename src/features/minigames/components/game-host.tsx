@@ -17,13 +17,16 @@ export function GameHost({ top }: { top: number }) {
   const [booted, setBooted] = useState(false);
   const game = games.find((g) => g.key === playing);
 
+  // Margens só pra lista e jogos normais; `fullBleed` vai até as bordas.
+  const padded = { flex: 1, paddingTop: top, paddingBottom: BOTTOM, paddingHorizontal: 16 };
+
   return (
-    <View style={{ flex: 1, paddingTop: top, paddingBottom: 20, paddingHorizontal: 16 }}>
+    <View style={game?.fullBleed ? { flex: 1 } : padded}>
       {!booted ? (
         <Boot onDone={() => setBooted(true)} />
       ) : game ? (
         <Animated.View key={game.key} entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={{ flex: 1 }}>
-          <game.Screen exit={exitGame} />
+          <game.Screen exit={exitGame} insets={{ top, bottom: BOTTOM }} />
         </Animated.View>
       ) : (
         <Animated.View key="list" entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={{ flex: 1 }}>
@@ -33,6 +36,8 @@ export function GameHost({ top }: { top: number }) {
     </View>
   );
 }
+
+const BOTTOM = 20;
 
 // O logo desce do topo até o meio, para, "ding", e entra a lista.
 // A ou Start pulam.

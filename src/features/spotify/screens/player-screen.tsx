@@ -21,6 +21,7 @@ import {
   togglePlay,
 } from "../player/player-store";
 import { usePlayer } from "../player/use-player";
+import { ScreenGuard } from "../screen-health/screen-guard";
 import { useIslandSide } from "../use-island-side";
 
 const DIM = "rgba(255,255,255,0.55)";
@@ -90,6 +91,7 @@ export function PlayerScreen() {
   if (closing) return <View style={{ flex: 1, backgroundColor: "#000" }} />;
 
   return (
+    <ScreenGuard>
     <View
       style={{
         flex: 1,
@@ -144,6 +146,7 @@ export function PlayerScreen() {
         </View>
       )}
     </View>
+    </ScreenGuard>
   );
 }
 

@@ -87,6 +87,24 @@ export const HOLD = ahap([
 // Tick: batidinha curta e seca, pra cada item que passa no scroll rápido.
 export const TICK = ahap([transient(0, 0.45, 1)]);
 
+// Beat: batida avulsa com força e nitidez livres (trilhas sincronizadas com música).
+// `sustain` > 0 adiciona um corpo contínuo (força `body`) que segura quase
+// cheio, como uma nota tocada, e solta só no finzinho.
+export function beat(intensity: number, sharpness: number, sustain = 0, body = intensity): string {
+  const entries = [transient(0, intensity, sharpness)];
+  if (sustain > 0 && body > 0) {
+    entries.push(
+      continuous(0, sustain, body, sharpness),
+      intensityCurve([
+        [0, 1],
+        [sustain * 0.75, 0.85],
+        [sustain, 0],
+      ]),
+    );
+  }
+  return ahap(entries);
+}
+
 // Swipe: vibração contínua em ease out — cai rápido no começo e tem uma cauda longa.
 export const SWIPE = ahap([
   transient(0, 0.5, 0.4),

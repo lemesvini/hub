@@ -15,6 +15,11 @@ export type GameInput = { button: GameButton; repeat: boolean };
 export type GameScreenProps = {
   /** Volta pra lista de jogos. */
   exit: () => void;
+  /**
+   * Respiros da tela (topo = abaixo da Dynamic Island). Jogos `fullBleed`
+   * usam pra posicionar o placar; os outros já recebem a área com margem.
+   */
+  insets: { top: number; bottom: number };
 };
 
 /** Um minigame. Registre em `games.ts`. */
@@ -26,4 +31,6 @@ export type Minigame = {
   /** Linha curta sob o título na lista (ex.: controles). */
   subtitle?: string;
   Screen: ComponentType<GameScreenProps>;
+  /** Ocupa o deck inteiro (até as bordas e atrás da ilha), sem margens. */
+  fullBleed?: boolean;
 };

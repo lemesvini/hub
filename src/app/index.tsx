@@ -1,6 +1,7 @@
 import { ActionDeck, useActionDeck } from "@/components/action-deck";
 import { useDeckItems } from "@/components/items";
 import { Touchpad } from "@/components/touchpad";
+import { CreditsPanel, CreditsTouchpad, useCredits } from "@/features/credits";
 import { TimerPanel, TimerTouchpad, useFakeCall } from "@/features/fake-call";
 import { MinigamesView, useMinigames } from "@/features/minigames";
 import { RadioPanel, RadioTouchpad, stopRadio, useRadio } from "@/features/radio";
@@ -44,6 +45,8 @@ export default function Index() {
   const timerOpen = useFakeCall().pickerOpen;
   // Minigames: o deck cresce e vira tela de jogo, o touchpad vira controle.
   const minigamesOpen = useMinigames().open;
+  // Créditos passando no lugar do deck; o touchpad fecha (toque/↑) ou abre o café (↓).
+  const creditsOpen = useCredits().open;
 
   // O gravador assume a sessão de áudio: o rádio desliga antes.
   useEffect(() => {
@@ -61,6 +64,11 @@ export default function Index() {
         <>
           <RadioPanel style={deckStyle} titleTop={titleTop} />
           <RadioTouchpad style={touchpadStyle} />
+        </>
+      ) : creditsOpen ? (
+        <>
+          <CreditsPanel style={deckStyle} />
+          <CreditsTouchpad style={touchpadStyle} />
         </>
       ) : minigamesOpen ? (
         <MinigamesView titleTop={titleTop} />

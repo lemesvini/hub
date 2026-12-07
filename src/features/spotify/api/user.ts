@@ -7,6 +7,7 @@ export type SpotifyUser = {
   id: string;
   display_name: string | null;
   product?: string;
+  images?: { url: string; width: number | null; height: number | null }[];
 };
 
 export function getCurrentUser() {
