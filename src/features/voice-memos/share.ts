@@ -1,4 +1,5 @@
 import { ActionSheetIOS, Share } from "react-native";
+import { assignSpeakers, turnsToText } from "./diarization/assign";
 import { audioFile } from "./storage/files";
 import type { VoiceMemo } from "./types";
 
@@ -6,7 +7,9 @@ type ExportKind = "audio" | "transcript" | "both";
 
 function exportMemo(memo: VoiceMemo, kind: ExportKind) {
   const url = audioFile(memo.audioFile).uri;
-  const message = memo.transcript.trim();
+  // Com 2+ pessoas, por turnos ("Pessoa 1: …").
+  const turns = assignSpeakers(memo.words, memo.speakers);
+  const message = turns ? turnsToText(turns) : memo.transcript.trim();
   const content =
     kind === "audio" ? { url } : kind === "transcript" ? { message } : { url, message };
   return Share.share(content).catch(() => {});

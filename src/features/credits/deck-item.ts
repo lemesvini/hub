@@ -5,6 +5,7 @@ import { openCredits } from "./credits-store";
 export const creditsItem: DeckItem = {
   key: "credits",
   image: require("../../../assets/refletor-girando-hq.png"),
+  imageScale: 1.6,
   liftOnPress: true,
   onPress: openCredits,
 };

@@ -12,6 +12,8 @@ export const voiceMemosItem: DeckItem = {
   title: VoiceMemosTitle,
   description: VoiceMemosDescription,
   image: require("../../../assets/microfone-girando.gif"),
+  imageScale: 1.15,
+  imageOffsetY: 6,
   buttons: [
     { position: "left", icon: "checkmark.shield", title: "Permissões", onPress: () => void checkPermissions() },
     { position: "right", icon: "list.bullet", title: "Memos", onPress: () => router.push("/voice-memos") },

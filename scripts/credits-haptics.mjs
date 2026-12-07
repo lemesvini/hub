@@ -10,31 +10,42 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const BPM = 100;
+const BPM = 104;
 const BEAT = 60 / BPM;
 const BARS = 16;
-const LOOP = BARS * 4 * BEAT; // 38,4 s
+const LOOP = BARS * 4 * BEAT; // ~36,9 s
 
 
 // ── Partitura ─────────────────────────────────────────────────────────────
+// Tema principal de Star Wars (em Dó): fanfarra A duas vezes, ponte B, e a
+// descida C–B♭–A♭–G–F–E♭–D–C. As tercinas do fim voltam pro começo do loop.
 // Melodia: por compasso, [nota, início (tempo), duração (tempos)].
+const T = 1 / 3;
+const [G3, A3, B3, C4, D4, Eb4, E4, F4, G4, Ab4, A4, Bb4, C5] = [55, 57, 59, 60, 62, 63, 64, 65, 67, 68, 69, 70, 72];
+const triplet = (beat, notes) => notes.map((n, i) => [n, beat + i * T, T]);
+const fed = [...triplet(0, [F4, E4, D4]), [C5, 1, 2], [G4, 3, 1]];
+const bridge = [[A4, 0, 1.5], [A4, 1.5, 0.5], [F4, 2, 0.5], [E4, 2.5, 0.5], [D4, 3, 0.5], [C4, 3.5, 0.5]];
+const bridgeTurn = (pickup) => [...triplet(0, [C4, D4, E4]), [D4, 1, 1], [A3, 2, 0.5], [B3, 2.5, 0.5], [pickup, 3, 0.75], [pickup, 3.75, 0.25]];
 const melody = [
-  [[62, 0, 1.5], [69, 1.5, 0.5], [74, 2, 2]],
-  [[74, 0, 0.75], [73, 0.75, 0.25], [74, 1, 1], [78, 2, 2]],
-  [[79, 0, 1.5], [78, 1.5, 0.5], [76, 2, 1], [74, 3, 1]],
-  [[76, 0, 3], [69, 3, 1]],
-  [[78, 0, 1.5], [76, 1.5, 0.5], [74, 2, 1], [69, 3, 1]],
-  [[71, 0, 1], [74, 1, 1], [78, 2, 2]],
-  [[79, 0, 1], [78, 1, 0.5], [76, 1.5, 0.5], [74, 2, 1], [71, 3, 1]],
-  [[73, 0, 2], [76, 2, 1], [81, 3, 1]],
-  [[83, 0, 2], [81, 2, 1], [79, 3, 1]],
-  [[81, 0, 1.5], [79, 1.5, 0.5], [78, 2, 1], [76, 3, 1]],
-  [[78, 0, 1], [73, 1, 1], [81, 2, 2]],
-  [[83, 0, 1], [81, 1, 0.5], [78, 1.5, 0.5], [74, 2, 2]],
-  [[79, 0, 1], [83, 1, 1], [86, 2, 2]],
-  [[85, 0, 1.5], [83, 1.5, 0.5], [81, 2, 2]],
-  [[79, 0, 1], [78, 1, 1], [76, 2, 1], [79, 3, 1]],
-  [[81, 0, 2], [69, 2, 0.5], [73, 2.5, 0.5], [76, 3, 0.5], [79, 3.5, 0.5]],
+  // A
+  [[C4, 0, 2], [G4, 2, 2]],
+  fed,
+  fed,
+  [...triplet(0, [F4, E4, F4]), [D4, 1, 2], ...triplet(3, [G3, G3, G3])],
+  // A'
+  [[C4, 0, 2], [G4, 2, 2]],
+  fed,
+  fed,
+  [...triplet(0, [F4, E4, F4]), [D4, 1, 2], [G4, 3, 0.75], [G4, 3.75, 0.25]],
+  // B
+  bridge,
+  bridgeTurn(G4),
+  bridge,
+  [[G4, 0, 2], [D4, 2, 1], [G4, 3, 0.75], [G4, 3.75, 0.25]],
+  bridge,
+  bridgeTurn(G4),
+  [[C5, 0, 2], ...triplet(2, [Bb4, Ab4, G4]), ...triplet(3, [F4, Eb4, D4])],
+  [[C4, 0, 1], [G4, 1, 2], ...triplet(3, [G3, G3, G3])],
 ];
 
 // Percussão: [tipo, compasso, tempo, força 0–1].
@@ -52,7 +63,7 @@ for (let bar = 0; bar < BARS; bar++) {
     for (let k = 0; k < 8; k++) drums.push(["roll", bar, 2 + k * 0.25, 0.3 + (k / 7) * 0.6]);
   }
 }
-for (const bar of [0, 8, 12]) drums.push(["crash", bar, 0, 1]);
+for (const bar of [0, 8, 14]) drums.push(["crash", bar, 0, 1]);
 
 const at = (bar, beat) => (bar * 4 + beat) * BEAT;
 
@@ -63,10 +74,10 @@ const at = (bar, beat) => (bar * 4 + beat) * BEAT;
 // [tempo (s), intensidade, nitidez, sustentação (s), intensidade do corpo]
 const hits = [];
 const r3 = (x) => Math.round(x * 1000) / 1000;
-const LOW = 62;
-const HIGH = 86;
-// Dinâmica por seção (4 compassos cada): abertura forte, tema, subida, clímax.
-const DYNAMICS = [0.9, 0.8, 0.92, 1];
+const LOW = G3;
+const HIGH = C5;
+// Dinâmica por seção (4 compassos cada): fanfarra, repetição, ponte, clímax.
+const DYNAMICS = [1, 0.9, 0.85, 1];
 
 melody.forEach((notes, bar) => {
   const dyn = DYNAMICS[Math.floor(bar / 4)];

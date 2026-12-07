@@ -1,5 +1,5 @@
 import { openDatabaseSync, type SQLiteDatabase } from "expo-sqlite";
-import type { TranscriptWord, VoiceMemo } from "../types";
+import type { DiarizationStatus, SpeakerSegment, VoiceMemo } from "../types";
 import { deleteAudio } from "./files";
 
 type MemoRow = {
@@ -10,9 +10,12 @@ type MemoRow = {
   transcript: string;
   /** JSON de TranscriptWord[]. */
   words: string;
+  /** JSON de SpeakerSegment[]. */
+  speakers: string;
+  diarization: DiarizationStatus;
 };
 
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 let db: SQLiteDatabase | null = null;
 
@@ -45,7 +48,14 @@ function migrate(db: SQLiteDatabase) {
     // Tempo de cada palavra, pra pular pro trecho tocando na transcrição.
     db.execSync(`ALTER TABLE memos ADD COLUMN words TEXT NOT NULL DEFAULT '[]';`);
   }
-  // Próximas versões: if (version < 3) { ... }
+  if (version < 3) {
+    // Separação de falantes. 'none' deixa os memos antigos como estão.
+    db.execSync(`
+      ALTER TABLE memos ADD COLUMN speakers TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE memos ADD COLUMN diarization TEXT NOT NULL DEFAULT 'none';
+    `);
+  }
+  // Próximas versões: if (version < 4) { ... }
 
   db.execSync(`PRAGMA user_version = ${DATABASE_VERSION}`);
 }
@@ -57,29 +67,55 @@ function fromRow(row: MemoRow): VoiceMemo {
     durationMs: row.duration_ms,
     audioFile: row.audio_file,
     transcript: row.transcript,
-    words: parseWords(row.words),
+    words: parseArray(row.words),
+    speakers: parseArray(row.speakers),
+    diarization: row.diarization,
   };
 }
 
-function parseWords(json: string): TranscriptWord[] {
+function parseArray<T>(json: string): T[] {
   try {
-    const words: unknown = JSON.parse(json);
-    return Array.isArray(words) ? (words as TranscriptWord[]) : [];
+    const value: unknown = JSON.parse(json);
+    return Array.isArray(value) ? (value as T[]) : [];
   } catch {
     return [];
   }
 }
 
-export async function insertMemo(memo: VoiceMemo) {
+/**
+ * Memo novo. Com palavras, já entra "pending" pra separação de falantes; sem
+ * palavras não há o que rotular.
+ */
+export async function insertMemo(memo: Omit<VoiceMemo, "speakers" | "diarization">) {
+  const diarization: DiarizationStatus = memo.words.length ? "pending" : "none";
   await getDb().runAsync(
-    "INSERT INTO memos (id, created_at, duration_ms, audio_file, transcript, words) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO memos (id, created_at, duration_ms, audio_file, transcript, words, diarization) VALUES (?, ?, ?, ?, ?, ?, ?)",
     memo.id,
     memo.createdAt,
     Math.round(memo.durationMs),
     memo.audioFile,
     memo.transcript,
     JSON.stringify(memo.words),
+    diarization,
   );
+  return diarization;
+}
+
+/** Só atualiza se o memo ainda existe (apagado no meio: o resultado some). */
+export async function setDiarization(id: string, status: DiarizationStatus, speakers: SpeakerSegment[] = []) {
+  await getDb().runAsync(
+    "UPDATE memos SET diarization = ?, speakers = ? WHERE id = ?",
+    status,
+    JSON.stringify(speakers),
+    id,
+  );
+}
+
+export async function listPendingDiarization() {
+  const rows = await getDb().getAllAsync<{ id: string }>(
+    "SELECT id FROM memos WHERE diarization = 'pending' ORDER BY created_at",
+  );
+  return rows.map((r) => r.id);
 }
 
 export async function listMemos() {

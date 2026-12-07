@@ -149,7 +149,25 @@ Regras: "terça" = a próxima terça (se hoje for terça e o horário já passou
 - **Embaixo:** **atividades recentes do Hubby, sem borda**, no mesmo modelo das outras listagens (linhas como o `ItemRow` de `src/features/lists/screens/list-detail-screen.tsx`, mesmo separador), terminando antes do touchpad.
 - **Touchpad:** continua embaixo, mesma posição e tamanho do `touchpadStyle` de `index.tsx`, trocado por um `HubbyTouchpad`. ↑ fecha o Hubby (cancela se estiver ouvindo). O touchpad **não** liga o microfone.
 
-## Propostas (confirmar com o Vini antes de implementar)
+## Propostas — decididas pelo Vini em 07/12/2026
+
+Resumo das respostas (o texto original de cada proposta segue abaixo):
+
+1. Sempre na home, em qualquer item do deck; escondido com outro painel aberto.
+2. Toque de novo **e** silêncio de ~1,5 s.
+3. Como proposto (tocar na linha abre o teclado).
+4. Item do Hubby fica no deck; ↓ abre sem ouvir.
+5. Como proposto.
+6. Como proposto (mostrar ao Vini antes de polir).
+7. Começar com imagem.
+8. `Documents` + `isExcludedFromBackup` (função nativa pequena).
+9. Campo opcional `remindAt` no `ListItem`.
+10. 9h.
+11. Últimas 50; "desfazer" vale pra qualquer uma.
+12. zod 4 (`z.toJSONSchema`).
+13. Executa o primeiro e avisa.
+
+Texto original:
 
 1. **Onde o botão power aparece:** sempre na home, em qualquer item do deck (como um botão físico), e escondido quando outro painel estiver aberto (rádio, gravação, timer, minigames, créditos) — **ou** só quando o item do Hubby estiver no deck.
 2. **Como parar de ouvir:** tocar no botão de novo **e também** parar sozinho depois de ~1,5 s de silêncio (medido pelo `onLevel`) — ou só um dos dois.
@@ -250,7 +268,7 @@ Regras: "terça" = a próxima terça (se hoje for terça e o horário já passou
 | o que você consegue fazer? | `conversa` |
 | tira a manteiga da lista | ainda não suportado → "ainda não sei fazer isso" |
 | liga a luz da sala | ainda não suportado → "ainda não sei fazer isso" |
-| coloca manteiga e me lembra de ligar pro João amanhã | depende da Proposta 13 |
+| coloca manteiga e me lembra de ligar pro João amanhã | `lists.add` Compras: Manteiga + aviso de que o lembrete precisa ser pedido de novo |
 
 ## Pegadinhas
 
@@ -268,6 +286,7 @@ Regras: "terça" = a próxima terça (se hoje for terça e o horário já passou
 - Apple Intelligence, modelo na nuvem, Siri / App Intents, Android.
 - Botão lateral físico, Botão de Ação, Toque Traseiro e palavra de ativação ("Ei Hubby").
 - Intenções de outros módulos (rádio, lâmpadas, fake-call) — o registro já deixa pronto.
+- Respostas do Claude pelo servidor de casa ("pede pro Claude…"): ideia registrada em `docs/hubby-claude.md`, pra depois.
 - Editar ou remover itens por voz.
 
 ## Fontes

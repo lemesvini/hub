@@ -1,6 +1,12 @@
-import type { TranscriptWord } from "../../../modules/voice-recorder";
+import type { SpeakerSegment, TranscriptWord } from "../../../modules/voice-recorder";
 
-export type { TranscriptWord };
+export type { SpeakerSegment, TranscriptWord };
+
+export type DiarizationStatus =
+  | "none" // memo de antes da separação de falantes, ou sem palavras pra rotular
+  | "pending" // salvo, esperando ou rodando
+  | "done" // terminou (pode ter achado só 1 pessoa)
+  | "failed"; // deu erro; não tenta de novo
 
 export type VoiceMemo = {
   id: string;
@@ -11,6 +17,9 @@ export type VoiceMemo = {
   transcript: string;
   /** Palavras com o tempo no áudio. Vazio em memos antigos ou sem transcrição. */
   words: TranscriptWord[];
+  /** Quem fala em cada trecho do áudio. Cru: o cruzamento com `words` é feito na hora. */
+  speakers: SpeakerSegment[];
+  diarization: DiarizationStatus;
 };
 
 /**

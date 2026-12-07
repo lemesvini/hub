@@ -48,7 +48,8 @@ export function ItemEditScreen({ listId, itemId }: { listId: string; itemId: str
       if (!raw) continue;
       out[field.id] = field.type === "int" ? parseInt(raw, 10) : raw;
     }
-    saveItem(list.id, { id, title: trimmed, values: out, done: existing?.done ?? false });
+    // Mantém o resto do item (ex.: lembrete).
+    saveItem(list.id, { ...existing, id, title: trimmed, values: out, done: existing?.done ?? false });
     router.back();
   }
 

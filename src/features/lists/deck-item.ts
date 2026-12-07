@@ -1,5 +1,6 @@
 import type { DeckButton, DeckItem } from "@/components/action-deck";
 import { router } from "expo-router";
+import { ListsTitle } from "./components/deck-title";
 import { useLists } from "./lists-store";
 
 export function openList(id: string) {
@@ -26,8 +27,10 @@ export function useListsItem(): DeckItem {
 
   return {
     key: "lists",
-    title: "Lists",
+    title: ListsTitle,
     image: require("../../../assets/caderno-girando-hq.png"),
+    imageScale: 1.5,
+    imageOffsetY: 24,
     buttons: [
       ...left,
       {

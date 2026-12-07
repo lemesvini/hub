@@ -16,6 +16,8 @@ export function useRadioItem(): DeckItem {
     title: RadioTitle,
     description: RadioDescription,
     image: require("../../../assets/radio-grundig-girando.gif"),
+    imageScale: 1.5,
+    imageOffsetY: -30,
     buttons: [
       on
         ? { position: "left", icon: "power", title: "Desligar", onPress: stopRadio }

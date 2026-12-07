@@ -1,8 +1,12 @@
 import { Text } from "@/components/text";
 import { colors } from "@/theme/colors";
+import { useMemo } from "react";
+import { View } from "react-native";
+import { assignSpeakers, speakerLabel } from "../diarization/assign";
 import type { TranscriptWord, VoiceMemo } from "../types";
 
 const TEXT_STYLE = { fontSize: 16, lineHeight: 28 };
+const LABEL_STYLE = { fontSize: 12, fontWeight: "600", color: colors.tinta2 } as const;
 
 type TranscriptViewProps = {
   memo: VoiceMemo;
@@ -18,6 +22,9 @@ type TranscriptViewProps = {
  * Memos sem tempo por palavra (antigos) mostram o texto simples.
  */
 export function TranscriptView({ memo, position, highlight, onSeek }: TranscriptViewProps) {
+  // Com 2+ pessoas, um bloco por turno; senão (ou ainda sem trechos), como antes.
+  const turns = useMemo(() => assignSpeakers(memo.words, memo.speakers), [memo.words, memo.speakers]);
+
   if (memo.words.length === 0) {
     return (
       <Text selectable style={[TEXT_STYLE, { color: memo.transcript ? colors.tinta : colors.tinta2 }]}>
@@ -27,14 +34,37 @@ export function TranscriptView({ memo, position, highlight, onSeek }: Transcript
   }
 
   const current = highlight ? wordAt(memo.words, position * 1000) : -1;
+  const pending = memo.diarization === "pending" && (
+    <Text style={[LABEL_STYLE, { fontWeight: "400", marginBottom: 8 }]}>separando vozes…</Text>
+  );
 
-  // Um Text só com as palavras aninhadas, pra quebrar linha como texto normal.
+  if (!turns) {
+    // Um Text só com as palavras aninhadas, pra quebrar linha como texto normal.
+    return (
+      <View>
+        {pending}
+        <Text style={[TEXT_STYLE, { color: colors.tinta }]}>
+          {memo.words.map((word, i) => (
+            <Word key={i} word={word} first={i === 0} active={i === current} onSeek={onSeek} />
+          ))}
+        </Text>
+      </View>
+    );
+  }
+
   return (
-    <Text style={[TEXT_STYLE, { color: colors.tinta }]}>
-      {memo.words.map((word, i) => (
-        <Word key={i} word={word} first={i === 0} active={i === current} onSeek={onSeek} />
+    <View style={{ gap: 16 }}>
+      {turns.map((turn) => (
+        <View key={turn.words[0].index}>
+          <Text style={LABEL_STYLE}>{speakerLabel(turn.speaker)}</Text>
+          <Text style={[TEXT_STYLE, { color: colors.tinta }]}>
+            {turn.words.map(({ word, index }, i) => (
+              <Word key={index} word={word} first={i === 0} active={index === current} onSeek={onSeek} />
+            ))}
+          </Text>
+        </View>
       ))}
-    </Text>
+    </View>
   );
 }
 

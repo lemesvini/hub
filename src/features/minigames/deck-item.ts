@@ -9,6 +9,8 @@ export const minigamesItem: DeckItem = {
   title: MinigamesTitle,
   description: games.length === 1 ? "1 jogo" : `${games.length} jogos`,
   image: require("../../../assets/controle-ps2-girando.gif"),
+  imageScale: 1.35,
+  imageOffsetY: 24,
   // O controle sobe até sumir; só então o console abre.
   liftOnPress: true,
   onPress: openMinigames,

@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CircleButton, ScreenHeader } from "@/components/screen-header";
-import VoiceRecorder from "../../../../modules/voice-recorder";
 import { Scrubber } from "../components/scrubber";
+import { subscribeDiarization } from "../diarization/diarization-queue";
 import { TranscriptView } from "../components/transcript-view";
 import { formatDate } from "../format";
 import { showExportMenu } from "../share";
@@ -18,8 +18,18 @@ import type { VoiceMemo } from "../types";
 export function MemoDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Leitura síncrona de uma linha: o player já nasce com a fonte certa.
-  const [memo] = useState(() => getMemoSync(id));
+  const [memo, setMemo] = useState(() => getMemoSync(id));
   const insets = useSafeAreaInsets();
+
+  // A separação de falantes terminou: relê o memo. O áudio não muda, então o
+  // player continua o mesmo.
+  useEffect(
+    () =>
+      subscribeDiarization((done) => {
+        if (done === id) setMemo(getMemoSync(id));
+      }),
+    [id],
+  );
 
   return (
     <ScrollView
@@ -88,29 +98,12 @@ function MemoDetail({ memo }: { memo: VoiceMemo }) {
     ]);
   }
 
-  // TEMPORÁRIO (Etapa 1 da separação de falantes): testa `diarize` no aparelho.
-  // Sai na Etapa 2, quando a fila passa a rodar sozinha ao salvar.
-  async function testDiarize() {
-    const started = Date.now();
-    try {
-      const segments = await VoiceRecorder.diarize(audioFile(memo.audioFile).uri);
-      const seconds = ((Date.now() - started) / 1000).toFixed(1);
-      const people = new Set(segments.map((s) => s.speaker)).size;
-      console.log(`[voice-memos] diarize: ${seconds}s, ${people} pessoa(s)`, segments);
-      Alert.alert("Separação de falantes", `${people} pessoa(s), ${segments.length} trechos em ${seconds}s`);
-    } catch (error) {
-      console.warn("[voice-memos] diarize falhou:", error);
-      Alert.alert("Separação de falantes falhou", String(error));
-    }
-  }
-
   return (
     <>
       <ScreenHeader
         title={formatDate(memo.createdAt)}
         right={
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <CircleButton icon="person.2" label="Separar vozes (teste)" onPress={testDiarize} />
             <CircleButton icon="trash" label="Apagar" onPress={confirmDelete} />
             <CircleButton
               icon="square.and.arrow.up"

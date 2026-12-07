@@ -3,6 +3,15 @@ import { useDeckItems } from "@/components/items";
 import { Touchpad } from "@/components/touchpad";
 import { CreditsPanel, CreditsTouchpad, useCredits } from "@/features/credits";
 import { TimerPanel, TimerTouchpad, useFakeCall } from "@/features/fake-call";
+import {
+  HubbyPowerButton,
+  HubbyTouchpad,
+  HubbyView,
+  OnboardingTouchpad,
+  startOnboarding,
+  useHubby,
+  useOnboarding,
+} from "@/features/hubby";
 import { MinigamesView, useMinigames } from "@/features/minigames";
 import { RadioPanel, RadioTouchpad, stopRadio, useRadio } from "@/features/radio";
 import { RecorderPanel, RecorderTouchpad, useRecorder } from "@/features/voice-memos";
@@ -47,6 +56,27 @@ export default function Index() {
   const minigamesOpen = useMinigames().open;
   // Créditos passando no lugar do deck; o touchpad fecha (toque/↑) ou abre o café (↓).
   const creditsOpen = useCredits().open;
+  // Hubby aberto: o deck encolhe no painel do topo e o touchpad só fecha (↑).
+  const { open: hubbyOpen, closing: hubbyClosing } = useHubby();
+  // Aberto a partir do item do Hubby, os olhos do deck viram o rosto do painel.
+  // De outro item (botão power), o rosto só aparece; ao fechar, o item daquele
+  // lugar desce de volta (landing) em vez de surgir de repente.
+  const onHubbyItem = deck.item?.key === "hubby";
+  // Botão power do Hubby: sempre na home, como um botão físico; some quando
+  // outro painel toma o lugar do deck (Proposta 1).
+  const showPower = !recording && !radioOpen && !creditsOpen && !minigamesOpen && !timerOpen;
+  // Primeira abertura: o Hubby se apresenta no item dele com tudo bloqueado.
+  const onboarding = useOnboarding() !== null;
+
+  useEffect(() => {
+    void startOnboarding();
+  }, []);
+
+  useEffect(() => {
+    if (hubbyClosing && !onHubbyItem) deck.land();
+    // Só no começo do fechar; `deck.land` muda a cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hubbyClosing, onHubbyItem]);
 
   // O gravador assume a sessão de áudio: o rádio desliga antes.
   useEffect(() => {
@@ -59,6 +89,11 @@ export default function Index() {
         <>
           <RecorderPanel style={deckStyle} />
           <RecorderTouchpad style={touchpadStyle} />
+        </>
+      ) : hubbyOpen ? (
+        <>
+          <HubbyView style={deckStyle} titleTop={titleTop} fromDeckItem={onHubbyItem} />
+          <HubbyTouchpad style={touchpadStyle} />
         </>
       ) : radioOpen ? (
         <>
@@ -80,13 +115,25 @@ export default function Index() {
       ) : (
         <>
           <ActionDeck deck={deck} style={deckStyle} titleTop={titleTop} />
-          <Touchpad
-            onSwipe={deck.onSwipe}
-            onTap={deck.onTap}
-            onFastScroll={deck.onFastScroll}
-            style={touchpadStyle}
-          />
+          {onboarding ? (
+            <OnboardingTouchpad style={touchpadStyle} />
+          ) : (
+            <Touchpad
+              onSwipe={deck.onSwipe}
+              onTap={deck.onTap}
+              onFastScroll={deck.onFastScroll}
+              style={touchpadStyle}
+            />
+          )}
         </>
+      )}
+      {showPower && (
+        <View
+          pointerEvents={onboarding ? "none" : "box-none"}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        >
+          <HubbyPowerButton />
+        </View>
       )}
     </View>
   );

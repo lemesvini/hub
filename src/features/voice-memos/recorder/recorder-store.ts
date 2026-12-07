@@ -1,5 +1,6 @@
 import { Alert, Linking } from "react-native";
 import VoiceRecorder from "../../../../modules/voice-recorder";
+import { enqueueDiarization } from "../diarization/diarization-queue";
 import { insertMemo } from "../storage/db";
 import { audioFile, ensureMemosDir } from "../storage/files";
 import type { RecorderStatus } from "../types";
@@ -172,7 +173,7 @@ export async function saveRecording() {
     unlisten();
     // A transcrição final sai do finalize; se vier vazia, fica a do ao vivo.
     const transcript = result.transcript || state.transcript;
-    await insertMemo({
+    const diarization = await insertMemo({
       id: memo.id,
       createdAt: memo.createdAt,
       durationMs: result.durationMs,
@@ -182,6 +183,8 @@ export async function saveRecording() {
     });
     current = null;
     setState({ status: "saved", durationMs: result.durationMs, transcript });
+    // Em segundo plano: não segura o "salvo".
+    if (diarization === "pending") enqueueDiarization(memo.id);
     backToIdleIn(SAVED_MS);
   } catch (error) {
     fail(error);

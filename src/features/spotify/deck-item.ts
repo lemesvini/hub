@@ -20,6 +20,7 @@ export function useSpotifyItem(): DeckItem {
     title: PlayerTitle,
     description: PlayerDescription,
     image,
+    imageScale: 1.35,
     buttons: [
       loggedIn
         ? { position: "left", icon: "rectangle.portrait.and.arrow.right", title: "Sair", onPress: logout }

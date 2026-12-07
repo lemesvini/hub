@@ -3,7 +3,7 @@ import { blockColors, colors } from "@/theme/colors";
 import { Image, type ImageSource } from "expo-image";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Pressable, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
   interpolateColor,
@@ -43,7 +43,13 @@ export type DeckItem = {
   /** Fica embaixo, logo acima do botão de baixo. */
   description?: DeckText;
   image?: ImageSource | number;
+  /** Aumenta (ou diminui) o quadrado da imagem/ícone. Padrão 1. */
+  imageScale?: number;
+  /** Desloca a imagem/ícone na vertical (pt, positivo = pra baixo). */
+  imageOffsetY?: number;
   icon?: SFSymbol;
+  /** Conteúdo próprio no lugar da imagem, sem o quadrado de fundo (ex.: olhos do Hubby). */
+  content?: ComponentType;
   /** Fundo do quadrado quando o item usa `icon`. */
   color?: string;
   /** Todos opcionais: de 0 a 3 botões, um por posição. */
@@ -52,6 +58,12 @@ export type DeckItem = {
   onPress?: () => void;
   /** Ao tocar, o conteúdo do item sobe até sumir antes de chamar `onPress`. */
   liftOnPress?: boolean;
+  /** Toque direto na tela do deck (não no touchpad), com os botões fechados. */
+  onDeckPress?: () => void;
+  /** Camada de toques própria por cima da tela do deck (ex.: carinho no Hubby), com os botões fechados. */
+  overlay?: ComponentType;
+  /** Toque na faixa da `description` (ex.: caixa de texto do Hubby). Sem isso, vale o `onDeckPress`. */
+  onDescriptionPress?: () => void;
 };
 
 type Slots = Partial<Record<ActionSlot, DeckButton>>;
@@ -81,7 +93,7 @@ type DeckOptions = {
 const BAR = 44;
 // Quanto o botão selecionado engrossa: um "zoom" pra destacar além da cor.
 const FOCUS_GROW = 10;
-const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
+export const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 
 // Tempo da animação de clique antes de fechar e executar o botão.
 const PRESS_MS = 220;
@@ -190,6 +202,14 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
     setLanding(null);
   }
 
+  /**
+   * Quando o deck voltar à tela, o conteúdo do item atual desce de cima até o
+   * lugar (mesma animação da volta do liftOnPress). Chame antes do deck montar.
+   */
+  function land() {
+    if (item) setLanding(item.key);
+  }
+
   return {
     items,
     index,
@@ -203,6 +223,7 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
     onLifted,
     landing,
     onLanded,
+    land,
     onSwipe,
     onTap,
     onFastScroll,
@@ -298,6 +319,24 @@ export function ActionDeck({ deck, style, titleTop = TITLE_TOP }: ActionDeckProp
         />
       )}
 
+      {/* Toque direto na tela: só no item que pede, com os botões fechados. */}
+      {!open && !pressed && !lifting && !landing && item?.onDeckPress && (
+        <Pressable style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} onPress={() => item.onDeckPress?.()} />
+      )}
+      {!open && !pressed && !lifting && !landing && item?.overlay && <item.overlay />}
+      {!open && !pressed && !lifting && !landing && item?.onDescriptionPress && (
+        <Pressable
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: DESCRIPTION_BOTTOM - DESCRIPTION_HIT,
+            height: DESCRIPTION_HIT_HEIGHT,
+          }}
+          onPress={() => item.onDescriptionPress?.()}
+        />
+      )}
+
       {/* {open && !focused && (
         <Text
           style={{
@@ -358,6 +397,9 @@ const TILE = 240;
 // mesmo com ele selecionado (engrossado).
 const TITLE_TOP = 40;
 const DESCRIPTION_BOTTOM = GAP + BAR + FOCUS_GROW + 6;
+// Área de toque da description (onDescriptionPress): folga em volta de uma caixa de ~40 pt.
+const DESCRIPTION_HIT = 14;
+const DESCRIPTION_HIT_HEIGHT = 40 + DESCRIPTION_HIT * 2;
 
 function DeckTextView({ text: Content, style }: { text: DeckText; style: TextStyle }) {
   if (typeof Content === "string") {
@@ -491,12 +533,18 @@ function Page({
 }
 
 function ItemView({ item }: { item: DeckItem }) {
+  if (item.content) {
+    const Content = item.content;
+    return <Content />;
+  }
+  const size = TILE * (item.imageScale ?? 1);
   return (
     <View
       style={{
-        width: TILE,
-        height: TILE,
-        borderRadius: TILE * 0.26,
+        width: size,
+        height: size,
+        borderRadius: size * 0.26,
+        transform: [{ translateY: item.imageOffsetY ?? 0 }],
         borderCurve: "continuous",
         overflow: "hidden",
         alignItems: "center",
@@ -506,7 +554,7 @@ function ItemView({ item }: { item: DeckItem }) {
       {item.image ? (
         <Image source={item.image} style={{ width: "100%", height: "100%" }} contentFit="cover" />
       ) : item.icon ? (
-        <SymbolView name={item.icon} size={TILE * 0.46} weight="medium" tintColor="#fff" />
+        <SymbolView name={item.icon} size={size * 0.46} weight="medium" tintColor="#fff" />
       ) : null}
     </View>
   );
@@ -517,7 +565,7 @@ const TRANSPARENT = "rgba(0,0,0,0)";
 // Clique: o botão engrossa PUNCH, clareia em direção ao branco e o rótulo
 // cresce. Mola rápida e pouco amortecida, pra dar um "soco" com rebote.
 const PUNCH = 18;
-const PUNCH_SPRING = { damping: 9, stiffness: 420, mass: 0.6 };
+export const PUNCH_SPRING = { damping: 9, stiffness: 420, mass: 0.6 };
 const FLASH_PEAK = 0.55;
 const LABEL_POP = 0.22;
 

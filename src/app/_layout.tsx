@@ -1,3 +1,5 @@
+import { useReminderTaps } from "@/features/lists";
+import { resumePendingDiarization } from "@/features/voice-memos";
 import { fontFaces } from "@/theme/fonts";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -10,6 +12,13 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(fontFaces);
+  // Tocar num lembrete (item de lista com horário) abre a lista dele.
+  useReminderTaps();
+
+  // Memos que ficaram no meio da separação de falantes (app fechado) voltam pra fila.
+  useEffect(() => {
+    void resumePendingDiarization();
+  }, []);
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync();

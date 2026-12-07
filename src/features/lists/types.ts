@@ -15,6 +15,8 @@ export type ListItem = {
   /** Valor de cada parâmetro, pelo id do campo. Campo vazio fica de fora. */
   values: Record<string, string | number>;
   done: boolean;
+  /** Lembrete (ms desde 1970): notificação local agendada com o id do item (Proposta 9). */
+  remindAt?: number;
 };
 
 export type UserList = {

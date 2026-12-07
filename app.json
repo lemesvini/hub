@@ -2,7 +2,7 @@
   "expo": {
     "name": "hub",
     "slug": "hub",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "orientation": "default",
     "icon": "./assets/hubIcon.png",
     "scheme": "hub",
@@ -15,7 +15,7 @@
           "NSAllowsLocalNetworking": true,
           "NSAllowsArbitraryLoadsForMedia": true
         },
-        "NSSpeechRecognitionUsageDescription": "O hub transcreve seus voice memos no próprio aparelho.",
+        "NSSpeechRecognitionUsageDescription": "O hub transcreve seus voice memos e os pedidos ao Hubby no próprio aparelho.",
         "NSPhotoLibraryUsageDescription": "O hub não acessa suas fotos. Esta permissão existe só porque uma biblioteca usada pelo app inclui esse recurso.",
         "UIBackgroundModes": [
           "audio",
@@ -23,7 +23,9 @@
         ]
       },
       "entitlements": {
-        "aps-environment": "development"
+        "aps-environment": "development",
+        "com.apple.developer.kernel.increased-memory-limit": true,
+        "com.apple.developer.kernel.extended-virtual-addressing": true
       },
       "bundleIdentifier": "com.lemesvini.hub",
       "deploymentTarget": "17.0",
@@ -76,7 +78,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "O hub usa o microfone para gravar voice memos.",
+          "microphonePermission": "O hub usa o microfone para gravar voice memos e ouvir seus pedidos ao Hubby.",
           "enableBackgroundRecording": true
         }
       ],
@@ -94,6 +96,13 @@
               }
             ]
           }
+        }
+      ],
+      "llama.rn",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
         }
       ]
     ],

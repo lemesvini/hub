@@ -1,5 +1,6 @@
 import * as Crypto from "expo-crypto";
 import { useSyncExternalStore } from "react";
+import { cancelReminder, scheduleReminder } from "./reminders";
 import * as storage from "./storage";
 import type { ListItem, UserList } from "./types";
 
@@ -60,6 +61,11 @@ export function useLists() {
   return useSyncExternalStore(subscribe, () => state);
 }
 
+/** Estado atual fora do React (ex.: intenções do Hubby). */
+export function getListsSnapshot() {
+  return state;
+}
+
 export function getList(id: string) {
   return state.lists.find((l) => l.id === id);
 }
@@ -72,15 +78,23 @@ export function saveList(list: Omit<UserList, "items">) {
   const fieldIds = new Set(list.fields.map((f) => f.id));
   const items = (existing?.items ?? []).map((item) => ({
     ...item,
-    values: Object.fromEntries(Object.entries(item.values).filter(([id]) => fieldIds.has(id))),
+    values: Object.fromEntries(
+      Object.entries(item.values).filter(([id]) => fieldIds.has(id)),
+    ),
   }));
   const saved: UserList = { ...list, items };
-  const lists = existing ? state.lists.map((l) => (l.id === list.id ? saved : l)) : [...state.lists, saved];
+  const lists = existing
+    ? state.lists.map((l) => (l.id === list.id ? saved : l))
+    : [...state.lists, saved];
   set({ lists });
 }
 
 export function deleteList(id: string) {
-  set({ lists: state.lists.filter((l) => l.id !== id), shortcutId: state.shortcutId === id ? null : state.shortcutId });
+  getList(id)?.items.forEach(cancelItemReminder);
+  set({
+    lists: state.lists.filter((l) => l.id !== id),
+    shortcutId: state.shortcutId === id ? null : state.shortcutId,
+  });
 }
 
 export function setShortcut(id: string) {
@@ -89,25 +103,56 @@ export function setShortcut(id: string) {
 
 // ── Itens ────────────────────────────────────────────────
 
+// Item apagado ou feito não lembra mais; desmarcado com horário futuro volta a lembrar.
+function cancelItemReminder(item: ListItem) {
+  if (item.remindAt) cancelReminder(item.id);
+}
+
 function updateItems(listId: string, fn: (items: ListItem[]) => ListItem[]) {
-  set({ lists: state.lists.map((l) => (l.id === listId ? { ...l, items: fn(l.items) } : l)) });
+  set({
+    lists: state.lists.map((l) =>
+      l.id === listId ? { ...l, items: fn(l.items) } : l,
+    ),
+  });
 }
 
 /** Cria (no topo) ou atualiza. */
 export function saveItem(listId: string, item: ListItem) {
   updateItems(listId, (items) =>
-    items.some((i) => i.id === item.id) ? items.map((i) => (i.id === item.id ? item : i)) : [item, ...items],
+    items.some((i) => i.id === item.id)
+      ? items.map((i) => (i.id === item.id ? item : i))
+      : [item, ...items],
   );
 }
 
 export function deleteItem(listId: string, itemId: string) {
+  const item = getList(listId)?.items.find((i) => i.id === itemId);
+  if (item) cancelItemReminder(item);
   updateItems(listId, (items) => items.filter((i) => i.id !== itemId));
 }
 
 export function toggleItem(listId: string, itemId: string) {
-  updateItems(listId, (items) => items.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)));
+  const list = getList(listId);
+  const item = list?.items.find((i) => i.id === itemId);
+  if (list && item?.remindAt) {
+    if (!item.done) cancelReminder(item.id);
+    else
+      void scheduleReminder({
+        itemId: item.id,
+        title: item.title ?? list.name,
+        listName: list.name,
+        listId,
+        at: item.remindAt,
+      });
+  }
+  updateItems(listId, (items) =>
+    items.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)),
+  );
 }
 
 export function clearDone(listId: string) {
+  getList(listId)
+    ?.items.filter((i) => i.done)
+    .forEach(cancelItemReminder);
   updateItems(listId, (items) => items.filter((i) => !i.done));
 }

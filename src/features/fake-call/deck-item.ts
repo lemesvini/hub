@@ -15,6 +15,8 @@ export function useFakeCallItem(): DeckItem {
     title: FakeCallTitle,
     description: FakeCallDescription,
     image: require("../../../assets/nokia-girando.gif"),
+    imageScale: 1.25,
+    imageOffsetY: 12,
     buttons: [
       active
         ? { position: "left", icon: "xmark", title: "Cancelar", onPress: () => void cancelActive() }
