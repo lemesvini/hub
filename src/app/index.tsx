@@ -1,6 +1,7 @@
 import { ActionDeck, useActionDeck } from "@/components/action-deck";
 import { useDeckItems } from "@/components/items";
 import { Touchpad } from "@/components/touchpad";
+import { TimerPanel, TimerTouchpad, useFakeCall } from "@/features/fake-call";
 import { RadioPanel, RadioTouchpad, stopRadio, useRadio } from "@/features/radio";
 import { RecorderPanel, RecorderTouchpad, useRecorder } from "@/features/voice-memos";
 import { colors } from "@/theme/colors";
@@ -38,6 +39,8 @@ export default function Index() {
   // Com o rádio aberto, o painel do dial toma o lugar do deck e o touchpad
   // vira sintonia.
   const radioOpen = useRadio().open;
+  // Escolhendo os minutos da chamada falsa, o seletor toma o lugar do deck.
+  const timerOpen = useFakeCall().pickerOpen;
 
   // O gravador assume a sessão de áudio: o rádio desliga antes.
   useEffect(() => {
@@ -55,6 +58,11 @@ export default function Index() {
         <>
           <RadioPanel style={deckStyle} titleTop={titleTop} />
           <RadioTouchpad style={touchpadStyle} />
+        </>
+      ) : timerOpen ? (
+        <>
+          <TimerPanel style={deckStyle} titleTop={titleTop} />
+          <TimerTouchpad style={touchpadStyle} />
         </>
       ) : (
         <>

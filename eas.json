@@ -4,16 +4,25 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://xwsljxpqlpljhcxcykjy.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_wB38r-1OCnFtGV5UmpwhOA_KnnS_nuO"
+      }
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development"
     },
     "preview": {
+      "extends": "base",
       "distribution": "internal",
       "channel": "preview"
     },
     "production": {
+      "extends": "base",
       "autoIncrement": true,
       "channel": "production"
     }

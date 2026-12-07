@@ -28,6 +28,11 @@ type FakeCallEvents = {
 declare class FakeCallModule extends NativeModule<FakeCallEvents> {
   /** Token VoIP (hex) do aparelho; null até o iOS entregar o primeiro. */
   getVoipToken(): string | null;
+  /**
+   * Abre o seletor de contatos do iPhone (sem pedir permissão da Agenda).
+   * null = cancelou. `name` pode vir vazio (contato só com telefone).
+   */
+  pickContact(): Promise<{ name: string; phone: string } | null>;
   /** Mostra a tela de chamada recebida agora, sem servidor. */
   callNow(caller: FakeCaller): void;
 }

@@ -1,6 +1,9 @@
 import ExpoModulesCore
 
 public class FakeCallModule: Module {
+  // O delegate do picker é weak: o módulo segura a instância.
+  private let contactPicker = ContactPicker()
+
   public func definition() -> ModuleDefinition {
     Name("FakeCall")
 
@@ -25,6 +28,10 @@ public class FakeCallModule: Module {
     Function("getVoipToken") { () -> String? in
       FakeCallManager.shared.voipToken
     }
+
+    AsyncFunction("pickContact") { (promise: Promise) in
+      self.contactPicker.present(from: self.appContext?.utilities?.currentViewController(), promise: promise)
+    }.runOnQueue(.main)
 
     Function("callNow") { (caller: [String: Any]) in
       let parsed = FakeCaller(dictionary: caller)

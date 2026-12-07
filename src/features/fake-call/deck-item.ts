@@ -1,35 +1,26 @@
 import type { DeckItem } from "@/components/action-deck";
-import { Alert, Share } from "react-native";
-import FakeCall, { type FakeCaller } from "../../../modules/fake-call";
+import { router } from "expo-router";
+import { FakeCallDescription, FakeCallTitle } from "./components/deck-title";
+import { cancelActive, openTimerPicker, scheduleIn, useFakeCall } from "./fake-call-store";
 
-// Provisório (Etapa 1): contato fixo até existir a lista de contatos (Etapa 4).
-const testCaller: FakeCaller = { id: "teste", name: "Mãe" };
-
-FakeCall.addListener("onCallAnswered", (e) => console.log("[fake-call] atendeu", e));
-FakeCall.addListener("onCallEnded", (e) => console.log("[fake-call] encerrou", e));
-
-function callNow() {
-  console.log("[fake-call] token VoIP:", FakeCall.getVoipToken());
-  FakeCall.callNow(testCaller);
+/**
+ * Item do deck. ← Timer (troca o deck pelo seletor de minutos; vira Cancelar
+ * com chamada agendada) · ↓ Ligar em 10s · → Contatos.
+ * A chamada é sempre do contato padrão.
+ */
+export function useFakeCallItem(): DeckItem {
+  const { active } = useFakeCall();
+  return {
+    key: "fake-call",
+    title: FakeCallTitle,
+    description: FakeCallDescription,
+    image: require("../../../assets/nokia-girando.gif"),
+    buttons: [
+      active
+        ? { position: "left", icon: "xmark", title: "Cancelar", onPress: () => void cancelActive() }
+        : { position: "left", icon: "timer", title: "Timer", onPress: openTimerPicker },
+      { position: "down", icon: "phone.fill", title: "Ligar em 10s", onPress: () => void scheduleIn(10_000) },
+      { position: "right", icon: "person.2.fill", title: "Contatos", onPress: () => router.push("/fake-call") },
+    ],
+  };
 }
-
-// Provisório: no TestFlight não há log, então o token sai pela folha de compartilhar.
-function shareToken() {
-  const token = FakeCall.getVoipToken();
-  if (!token) {
-    Alert.alert("Sem token VoIP", "O iOS ainda não entregou o token. Abra o app de novo e tente outra vez.");
-    return;
-  }
-  void Share.share({ message: token });
-}
-
-/** Item do deck. ← Ligar agora · → Token (provisório). Timer e Contatos chegam na Etapa 4. */
-export const fakeCallItem: DeckItem = {
-  key: "fake-call",
-  title: "Chamada falsa",
-  image: require("../../../assets/nokia-girando.gif"),
-  buttons: [
-    { position: "left", icon: "phone.fill", title: "Ligar agora", onPress: callNow },
-    { position: "right", icon: "key.fill", title: "Token", onPress: shareToken },
-  ],
-};

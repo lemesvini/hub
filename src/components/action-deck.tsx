@@ -72,6 +72,8 @@ type DeckOptions = {
 
 // Espessura das barras que aparecem nas bordas.
 const BAR = 44;
+// Quanto o botão selecionado engrossa: um "zoom" pra destacar além da cor.
+const FOCUS_GROW = 10;
 const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 
 // Tempo da animação de clique antes de fechar e executar o botão.
@@ -80,7 +82,7 @@ const PRESS_MS = 220;
 /**
  * Máquina de estados do deck. Ligue `onSwipe`/`onTap` no <Touchpad>.
  *
- * browse:  ←/→ troca de item · segurar 1s e arrastar ←/→ passa rápido
+ * browse:  ←/→ troca de item · segurar e arrastar passa rápido (→ avança, um item a cada 28 pt)
  *          pelos itens · tap abre os botões · ↑ chama onBack
  * actions: ←/→/↓ foca o botão daquela borda (lado sem botão tira o foco) ·
  *          tap executa o focado, ou fecha se nada estiver focado · ↑ fecha
@@ -125,9 +127,10 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
   }
 
   // Um passo do scroll rápido. Só no browse; devolve se o item mudou.
+  // Ao contrário do swipe: arrastar pra direita avança.
   function onFastScroll(direction: ScrollDirection) {
     if (mode !== "browse") return false;
-    const next = direction === "left" ? index + 1 : index - 1;
+    const next = direction === "right" ? index + 1 : index - 1;
     if (next < 0 || next >= items.length) return false;
     setIndex(next);
     return true;
@@ -294,9 +297,10 @@ const GAP = 6;
 const TILE = 240;
 
 // Título e descrição ficam por cima, presos ao topo e à base; a imagem segue
-// centralizada sozinha. A descrição fica logo acima do botão de baixo aberto.
+// centralizada sozinha. A descrição fica logo acima do botão de baixo aberto,
+// mesmo com ele selecionado (engrossado).
 const TITLE_TOP = 40;
-const DESCRIPTION_BOTTOM = GAP + BAR + 6;
+const DESCRIPTION_BOTTOM = GAP + BAR + FOCUS_GROW + 6;
 
 function DeckTextView({ text: Content, style }: { text: DeckText; style: TextStyle }) {
   if (typeof Content === "string") {
@@ -396,6 +400,10 @@ const PUNCH_SPRING = { damping: 9, stiffness: 420, mass: 0.6 };
 const FLASH_PEAK = 0.55;
 const LABEL_POP = 0.22;
 
+// Foco: o rótulo do botão selecionado cresce FOCUS_POP (a barra engrossa
+// FOCUS_GROW, definido lá em cima junto do BAR).
+const FOCUS_POP = 0.18;
+
 // Largura animada (0 → BAR, + PUNCH no clique), progresso do foco (0 → 1) e
 // do brilho do clique de um lado da moldura. Lado sem botão abre com a mesma
 // largura, só que transparente: assim o iOS corta todos os cantos na diagonal
@@ -424,7 +432,10 @@ function useSide(
         : 0,
     [pressed],
   );
-  const width = useDerivedValue(() => openWidth.value + punch.value);
+  // O crescimento do foco acompanha a abertura, pra sumir junto ao fechar.
+  const width = useDerivedValue(
+    () => openWidth.value * (1 + (focus.value * FOCUS_GROW) / BAR) + punch.value,
+  );
   return { width, focus, punch, flash, base: action ? (color ?? colors.areia) : TRANSPARENT };
 }
 
@@ -452,7 +463,9 @@ function ButtonLabel({ slot, action, side }: { slot: ActionSlot; action?: DeckBu
   const animated = useAnimatedStyle(() => ({
     opacity: side.width.value / BAR,
     [slot === "down" ? "height" : "width"]: side.width.value,
-    transform: [{ scale: 1 + (side.punch.value / PUNCH) * LABEL_POP }],
+    transform: [
+      { scale: 1 + side.focus.value * FOCUS_POP + (side.punch.value / PUNCH) * LABEL_POP },
+    ],
   }));
   if (!action || (!action.icon && !action.title)) return null;
 
@@ -524,7 +537,7 @@ function Seam({
   h: SharedValue<number>;
   v: SharedValue<number>;
 }) {
-  const length = (BAR + PUNCH + 2 * GAP) * Math.SQRT2;
+  const length = (BAR + FOCUS_GROW + PUNCH + 2 * GAP) * Math.SQRT2;
   const opacityTo = open ? 1 : 0;
   const opacity = useDerivedValue(() => withTiming(opacityTo, { duration: 160 }), [opacityTo]);
 
