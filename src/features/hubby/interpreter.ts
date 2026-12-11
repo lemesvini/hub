@@ -60,6 +60,7 @@ function systemPrompt(intents: AssistantIntent[]) {
     "- Use só as listas que aparecem acima. Nunca invente lista.",
     '- Se o pedido tiver duas ações, responda só a primeira que você sabe fazer e coloque "outro_pedido": true. Nunca troque uma ação por conversa.',
     '- Pedido com "me lembra", "me avisa" ou "lembrete" nunca é conversa.',
+    "- Pergunta sobre o que tem nas listas, o que foi falado nos memos ou pedido pra abrir algo do app nunca é conversa.",
   ].join("\n");
 }
 
@@ -141,7 +142,7 @@ function nowLine(agora: Date) {
 function looksLikeAction(texto: string) {
   const t = texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   return (
-    /\b(me lembr|lembrete|me avis|anot|coloc|adicion|bot[ae] )/.test(t) ||
+    /\b(me lembr|lembrete|me avis|anot|coloc|adicion|bot[ae] |abr[ae]|abrir|o que tem|reuniao|memo|falei)/.test(t) ||
     // "<lista>: <item>"
     /^\s*[a-z ]{2,30}:\s*\S/.test(t)
   );

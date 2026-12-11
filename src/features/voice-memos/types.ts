@@ -20,6 +20,8 @@ export type VoiceMemo = {
   /** Quem fala em cada trecho do áudio. Cru: o cruzamento com `words` é feito na hora. */
   speakers: SpeakerSegment[];
   diarization: DiarizationStatus;
+  /** Resumo do Hubby; null até alguém pedir. */
+  summary: string | null;
 };
 
 /**

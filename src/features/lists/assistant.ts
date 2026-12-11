@@ -9,7 +9,7 @@ import {
   type Quando,
 } from "@/features/hubby/intents/dates";
 import { z } from "zod";
-import { formatWhen } from "./format";
+import { describeItem, formatWhen } from "./format";
 import { deleteItem, getListsSnapshot, newId, saveItem } from "./lists-store";
 import { ensureNotificationPermission, scheduleReminder } from "./reminders";
 import { ITEM_TITLE_MAX, type ListItem, type UserList } from "./types";
@@ -349,12 +349,96 @@ function remindIntent(
   };
 }
 
+// ── Ler uma lista ────────────────────────────────────────
+
+/** Quantos itens a resposta mostra (o painel rola, mas não precisa da lista toda). */
+const READ_MAX = 30;
+
+export type ReadArgs = { listId: string; listName: string };
+
+function readIntent(
+  lists: UserList[],
+  shortcut: string,
+): AssistantIntent<ReadArgs> {
+  const names = lists.map((l) => l.name) as [string, ...string[]];
+  const argsSchema = z.object({ lista: z.enum(names) });
+  const { $schema: _ignored, ...schema } = z.toJSONSchema(argsSchema) as Record<
+    string,
+    unknown
+  >;
+  const other = lists.find((l) => l.name !== shortcut);
+
+  return {
+    name: "lists.read",
+    ajuda: "dizer o que tem nas suas listas",
+    description:
+      `Pergunta sobre o que tem numa lista ("o que tem…", "quais…", "o que falta…"). Não muda nada. ` +
+      `Se o pedido não diz a lista, use "${shortcut}".`,
+    examples: [
+      {
+        pedido: `o que tem na lista de ${shortcut.toLowerCase()}?`,
+        args: { lista: shortcut },
+      },
+      ...(other
+        ? [{ pedido: `quais são minhas ${other.name.toLowerCase()}?`, args: { lista: other.name } }]
+        : []),
+    ],
+    schema,
+
+    parse(args) {
+      const { lista } = argsSchema.parse(args);
+      const list = getListsSnapshot().lists.find((l) => l.name === lista);
+      if (!list) throw new Error(`Não achei a lista ${lista}.`);
+      return { listId: list.id, listName: list.name };
+    },
+
+    async run({ listId, listName }) {
+      const list = getListsSnapshot().lists.find((l) => l.id === listId);
+      if (!list) throw new Error(`A lista ${listName} não existe mais.`);
+      const link = `/lists/${listId}`;
+      const pending = list.items.filter((i) => !i.done);
+      const done = list.items.length - pending.length;
+      const feitos = done ? ` (${done} já ${done === 1 ? "feito" : "feitos"})` : "";
+      if (!pending.length) {
+        return { resumo: `${listName} está vazia${feitos}`, link };
+      }
+      const texto =
+        pending.length === 1
+          ? `1 item em ${listName}${feitos}:`
+          : `${pending.length} itens em ${listName}${feitos}:`;
+      return {
+        resumo: texto.replace(/:$/, ""),
+        link,
+        resposta: {
+          texto,
+          resultados: pending.slice(0, READ_MAX).map((item) => {
+            const { title, detail } = describeItem(list, item);
+            return { titulo: title, detalhe: detail || undefined, link };
+          }),
+        },
+      };
+    },
+  };
+}
+
 /** Intenções da lists, com as listas de agora. Sem listas, nenhuma. */
 export function listsIntents(): AssistantIntent[] {
   const { lists } = getListsSnapshot();
   const shortcut = shortcutListName();
   if (!lists.length || !shortcut) return [];
-  return [addIntent(lists, shortcut), remindIntent(lists, shortcut)];
+  return [
+    addIntent(lists, shortcut),
+    remindIntent(lists, shortcut),
+    readIntent(lists, shortcut),
+  ];
+}
+
+/** Listas pro "abre a lista X" do Hubby: nome e rota. */
+export function listDestinations() {
+  return getListsSnapshot().lists.map((l) => ({
+    nome: l.name,
+    link: `/lists/${l.id}`,
+  }));
 }
 
 /** Lista padrão dos lembretes agora (frases de teste). */

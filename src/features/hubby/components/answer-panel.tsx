@@ -6,7 +6,9 @@ import { useState, type ComponentProps } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router, type Href } from "expo-router";
 import { closeAnswer } from "../hubby-store";
+import type { AnswerResult } from "../intents/types";
 
 const ICON_SIZE = 16;
 
@@ -16,6 +18,7 @@ const ICON_SIZE = 16;
  */
 export function AnswerPanel({
   text,
+  resultados,
   faceCenter,
   textTop,
   textRight,
@@ -23,6 +26,8 @@ export function AnswerPanel({
   style,
 }: {
   text: string;
+  /** Resultados de uma pergunta: cada um abre a página onde foi achado. */
+  resultados?: AnswerResult[];
   /** Altura do centro dos olhos: os botões ficam na mesma linha. */
   faceCenter: number;
   textTop: number;
@@ -55,16 +60,25 @@ export function AnswerPanel({
         <Text selectable style={{ color: "#fff", fontSize: 15, lineHeight: 24 }}>
           {text}
         </Text>
+        <Results resultados={resultados} dark />
       </ScrollView>
 
       <Modal visible={full} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
-        <FullAnswer text={text} onClose={() => setFull(false)} />
+        <FullAnswer text={text} resultados={resultados} onClose={() => setFull(false)} />
       </Modal>
     </Animated.View>
   );
 }
 
-function FullAnswer({ text, onClose }: { text: string; onClose: () => void }) {
+function FullAnswer({
+  text,
+  resultados,
+  onClose,
+}: {
+  text: string;
+  resultados?: AnswerResult[];
+  onClose: () => void;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: colors.papel }}>
@@ -81,7 +95,63 @@ function FullAnswer({ text, onClose }: { text: string; onClose: () => void }) {
         <Text selectable style={{ color: colors.tinta, fontSize: 17, lineHeight: 28 }}>
           {text}
         </Text>
+        <Results
+          resultados={resultados}
+          onOpen={onClose}
+        />
       </ScrollView>
+    </View>
+  );
+}
+
+/** Linhas tocáveis: título, detalhe embaixo e a seta. */
+function Results({
+  resultados,
+  dark,
+  onOpen,
+}: {
+  resultados?: AnswerResult[];
+  /** No painel preto; senão, na tela cheia clara. */
+  dark?: boolean;
+  /** Antes de abrir (a tela cheia fecha pra não ficar por cima). */
+  onOpen?: () => void;
+}) {
+  if (!resultados?.length) return null;
+  const title = dark ? "#fff" : colors.tinta;
+  const detail = dark ? "rgba(255,255,255,0.55)" : colors.tinta2;
+  const line = dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)";
+  return (
+    <View style={{ marginTop: 12 }}>
+      {resultados.map((r, i) => (
+        <Pressable
+          key={i}
+          accessibilityRole="link"
+          onPress={() => {
+            onOpen?.();
+            router.push(r.link as Href);
+          }}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            paddingVertical: 10,
+            borderTopWidth: i ? 1 : 0,
+            borderTopColor: line,
+            opacity: pressed ? 0.5 : 1,
+          })}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text numberOfLines={1} style={{ color: title, fontSize: 14, fontWeight: "600" }}>
+              {r.titulo}
+            </Text>
+            {!!r.detalhe && (
+              <Text numberOfLines={3} style={{ color: detail, fontSize: 12, lineHeight: 18 }}>
+                {r.detalhe}
+              </Text>
+            )}
+          </View>
+          <SymbolView name="chevron.right" size={12} weight="semibold" tintColor={detail} />
+        </Pressable>
+      ))}
     </View>
   );
 }

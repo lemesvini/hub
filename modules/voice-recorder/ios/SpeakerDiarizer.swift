@@ -59,6 +59,10 @@ actor SpeakerDiarizer {
     // 32 (padrão) tem pico de ~400 MB e pode matar o app no iPhone; 8 fica em
     // ~100 MB com o mesmo resultado (doc do FluidAudio).
     config.segmentation.batchSize = 8
+    // Sensibilidade pra separar vozes: no padrão (0.07), conversa curta vira
+    // uma pessoa só. Acima disso, com threshold ou Fb menores, começa a
+    // dividir a mesma pessoa em duas.
+    config.clustering.warmStartFa = 0.15
     let manager = OfflineDiarizerManager(config: config)
     manager.initialize(models: models)
     self.manager = manager

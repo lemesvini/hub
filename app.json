@@ -2,7 +2,7 @@
   "expo": {
     "name": "hub",
     "slug": "hub",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "default",
     "icon": "./assets/hubIcon.png",
     "scheme": "hub",
@@ -16,6 +16,7 @@
           "NSAllowsArbitraryLoadsForMedia": true
         },
         "NSSpeechRecognitionUsageDescription": "O hub transcreve seus voice memos e os pedidos ao Hubby no próprio aparelho.",
+        "NSBluetoothAlwaysUsageDescription": "O hub usa o Bluetooth para conversar com a sua placa ESP32.",
         "NSPhotoLibraryUsageDescription": "O hub não acessa suas fotos. Esta permissão existe só porque uma biblioteca usada pelo app inclui esse recurso.",
         "UIBackgroundModes": [
           "audio",

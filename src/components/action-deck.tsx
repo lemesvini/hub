@@ -2,7 +2,7 @@ import { Text } from "@/components/text";
 import { blockColors, colors } from "@/theme/colors";
 import { Image, type ImageSource } from "expo-image";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { Pressable, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
@@ -108,7 +108,8 @@ const PRESS_MS = 220;
  */
 export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
   const focusColor = options?.focusColor ?? colors.laranja;
-  const [index, setIndex] = useState(0);
+  // Guarda a chave, não a posição: se a ordem mudar, o deck fica no mesmo item.
+  const [currentKey, setCurrentKey] = useState(items[0]?.key);
   const [mode, setMode] = useState<Mode>("browse");
   const [focused, setFocused] = useState<ActionSlot | null>(null);
   // Botão no meio da animação de clique; enquanto isso, ignora gestos.
@@ -125,8 +126,17 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
 
   useEffect(() => () => clearTimeout(pressTimer.current ?? undefined), []);
 
+  const index = indexOfKey(currentKey);
   const item = items[index];
   const actions = slotsOf(item);
+
+  function indexOfKey(key: string | undefined) {
+    return Math.max(0, items.findIndex((i) => i.key === key));
+  }
+
+  function step(by: 1 | -1) {
+    setCurrentKey((key) => items[indexOfKey(key) + by]?.key ?? key);
+  }
 
   function close() {
     setMode("browse");
@@ -142,8 +152,8 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
     }
 
     if (mode === "browse") {
-      if (direction === "left") setIndex((i) => Math.min(i + 1, items.length - 1));
-      if (direction === "right") setIndex((i) => Math.max(i - 1, 0));
+      if (direction === "left") step(1);
+      if (direction === "right") step(-1);
       return;
     }
 
@@ -157,7 +167,7 @@ export function useActionDeck(items: DeckItem[], options?: DeckOptions) {
     if (mode !== "browse" || busy) return false;
     const next = direction === "right" ? index + 1 : index - 1;
     if (next < 0 || next >= items.length) return false;
-    setIndex(next);
+    setCurrentKey(items[next].key);
     return true;
   }
 
@@ -443,7 +453,15 @@ function Carousel({
   onLanded: () => void;
 }) {
   const offset = -index * width;
-  const x = useDerivedValue(() => withSpring(offset, CAROUSEL_SPRING), [offset]);
+  const order = items.map((i) => i.key).join();
+  const lastOrder = useRef(order);
+  const x = useSharedValue(offset);
+  // Trocar de item desliza; mudar a ordem só reposiciona, sem passar pelos outros.
+  useLayoutEffect(() => {
+    const reordered = lastOrder.current !== order;
+    lastOrder.current = order;
+    x.set(reordered ? offset : withSpring(offset, CAROUSEL_SPRING));
+  }, [offset, order, x]);
   const animated = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (

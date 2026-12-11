@@ -2,9 +2,12 @@ import { Soundwave } from "@/components/soundwave";
 import { Text } from "@/components/text";
 import { colors } from "@/theme/colors";
 import { fontByWeight } from "@/theme/fonts";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { SymbolView } from "expo-symbols";
 import {
   Alert,
+  InputAccessoryView,
+  Keyboard,
   Pressable,
   TextInput,
   useWindowDimensions,
@@ -26,6 +29,7 @@ import {
   submit,
   useHubby,
 } from "../hubby-store";
+import { getIntents } from "../intents/registry";
 import { useReaction } from "../reactions";
 import {
   DECK_EYES_SCALE,
@@ -44,6 +48,7 @@ import { hubbyLevels, WAVE_BARS } from "../voice";
 import { ActivityList } from "./activity-list";
 import { AnswerPanel } from "./answer-panel";
 import { HubbyFace, type Mood } from "./hubby-face";
+import { Marquee } from "./marquee";
 import {
   ACTIVITY_RIGHT,
   HUBBY_COLOR,
@@ -52,12 +57,16 @@ import {
 } from "./power-button";
 
 // Mesmas medidas do index.tsx: deck com 60% da tela e margem 4.
+const KEYBOARD_BAR = "hubby-keyboard-bar";
 const DECK_HEIGHT = 0.6;
 const CANVAS_MARGIN = 4;
 // Painel: espaço embaixo e altura do bloco pedido + resposta (abaixo dos olhos).
 const PANEL_PAD_BOTTOM = 22;
 const BOTTOM_BLOCK = 76;
 const FACE_HEIGHT = 42;
+/** Tempo de cada sugestão no campo vazio. */
+const SUGGESTION_MS = 4000;
+
 const REPLY_TEXT = {
   fontSize: 13,
   lineHeight: 18,
@@ -148,7 +157,12 @@ export function HubbyView({
       (1 - answerProgress.value),
   }));
   const answerStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(answerProgress.value, [0.5, 1], [0, 1], Extrapolation.CLAMP),
+    opacity: interpolate(
+      answerProgress.value,
+      [0.5, 1],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
   }));
   const belowStyle = useAnimatedStyle(() => ({
     opacity:
@@ -198,7 +212,8 @@ export function HubbyView({
         </Animated.View>
         {shownAnswer && (
           <AnswerPanel
-            text={shownAnswer}
+            text={shownAnswer.text}
+            resultados={shownAnswer.resultados}
             faceCenter={faceTop}
             textTop={faceTop + FACE_HEIGHT / 2 + 24}
             textRight={POWER_GROWN_WIDTH - CANVAS_MARGIN + 8}
@@ -260,8 +275,13 @@ function PanelBottom() {
     if (ready) void startModel();
   }, [ready]);
 
-  if (!ready) return <DownloadModel />;
   const reply = !s.thinking && !s.loading ? s.reply : null;
+  // Campo e resposta vazios: o placeholder vira uma sugestão de pedido.
+  const [suggestion, nextSuggestion] = useSuggestion(
+    ready && !s.input && !s.reply && !s.thinking && !s.listening,
+  );
+
+  if (!ready) return <DownloadModel />;
 
   return (
     <View style={{ height: BOTTOM_BLOCK, gap: 8, justifyContent: "flex-end" }}>
@@ -281,26 +301,69 @@ function PanelBottom() {
           {s.input || "Pode falar…"}
         </Text>
       ) : (
-        <TextInput
-          value={s.input}
-          onChangeText={setInput}
-          onSubmitEditing={() => void submit()}
-          placeholder="Toque para digitar…"
-          placeholderTextColor="rgba(255,255,255,0.35)"
-          // Aberto pela caixa de texto do item do deck: já entra digitando.
-          autoFocus={s.typing}
-          returnKeyType="send"
-          submitBehavior="blurAndSubmit"
-          editable={!s.thinking}
-          numberOfLines={1}
-          style={{
-            fontFamily: fontByWeight["600"],
-            fontSize: 15,
-            color: "#fff",
-            textAlign: "center",
-            paddingVertical: 4,
-          }}
-        />
+        <>
+          <View>
+          <TextInput
+            inputAccessoryViewID={KEYBOARD_BAR}
+            value={s.input}
+            onChangeText={setInput}
+            onSubmitEditing={() => void submit()}
+            placeholder={suggestion ? "" : "Toque para digitar…"}
+            placeholderTextColor="rgba(255,255,255,0.35)"
+            // Aberto pela caixa de texto do item do deck: já entra digitando.
+            autoFocus={s.typing}
+            returnKeyType="send"
+            submitBehavior="blurAndSubmit"
+            editable={!s.thinking}
+            numberOfLines={1}
+            style={{
+              fontFamily: fontByWeight["600"],
+              fontSize: 15,
+              color: "#fff",
+              textAlign: "center",
+              paddingVertical: 4,
+            }}
+          />
+          {suggestion && !s.input && (
+            <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, justifyContent: "center" }}>
+              <Marquee
+                key={suggestion}
+                text={`"${suggestion}"`}
+                holdMs={SUGGESTION_MS}
+                onEnd={nextSuggestion}
+                style={{ fontSize: 15, fontWeight: "600", color: "rgba(255,255,255,0.35)" }}
+              />
+            </View>
+          )}
+          </View>
+          {/* Logo acima do teclado, à direita: fecha o teclado. */}
+          <InputAccessoryView
+            nativeID={KEYBOARD_BAR}
+            backgroundColor="transparent"
+          >
+            <View style={{ alignItems: "flex-end", padding: 8 }}>
+              <Pressable
+                onPress={Keyboard.dismiss}
+                hitSlop={8}
+                style={({ pressed }) => ({
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: "rgba(0,0,0,0.6)",
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <SymbolView
+                  name="keyboard.chevron.compact.down"
+                  tintColor="#fff"
+                  size={18}
+                />
+              </Pressable>
+            </View>
+          </InputAccessoryView>
+        </>
       )}
       <View>
         <Text
@@ -316,7 +379,11 @@ function PanelBottom() {
             },
           ]}
         >
-          {s.thinking ? "Pensando…" : s.loading ? "Acordando…" : (s.reply ?? "")}
+          {s.thinking
+            ? "Pensando…"
+            : s.loading
+              ? "Acordando…"
+              : (s.reply ?? "")}
         </Text>
         {/* Mesma linha, sem limite e invisível: se passar de 2 linhas, o
             painel cresce e mostra a resposta inteira. */}
@@ -337,6 +404,26 @@ function PanelBottom() {
       </View>
     </View>
   );
+}
+
+/**
+ * Exemplos das intenções (com as listas de verdade), um por vez, trocando a
+ * cada SUGGESTION_MS enquanto `active`. Pedidos mistos ficam de fora.
+ */
+function useSuggestion(active: boolean) {
+  const pedidos = useMemo(
+    () =>
+      active
+        ? getIntents().flatMap((i) =>
+            i.examples.filter((e) => !e.outroPedido).map((e) => e.pedido),
+          )
+        : [],
+    [active],
+  );
+  const [index, setIndex] = useState(() => Math.floor(Math.random() * 1000));
+  // Avança quando o letreiro termina de mostrar a atual.
+  const next = () => setIndex((i) => i + 1);
+  return [pedidos.length ? pedidos[index % pedidos.length] : null, next] as const;
 }
 
 /** Primeira vez: o Hubby está "dormindo" até o modelo ser baixado. */

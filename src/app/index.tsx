@@ -8,10 +8,18 @@ import {
   HubbyTouchpad,
   HubbyView,
   OnboardingTouchpad,
+  showDeckNotice,
   startOnboarding,
   useHubby,
   useOnboarding,
 } from "@/features/hubby";
+import {
+  connectOnLaunch,
+  MarauderPanel,
+  MarauderTouchpad,
+  openMarauder,
+  useMarauderMenu,
+} from "@/features/marauder";
 import { MinigamesView, useMinigames } from "@/features/minigames";
 import { RadioPanel, RadioTouchpad, stopRadio, useRadio } from "@/features/radio";
 import { RecorderPanel, RecorderTouchpad, useRecorder } from "@/features/voice-memos";
@@ -54,6 +62,8 @@ export default function Index() {
   const timerOpen = useFakeCall().pickerOpen;
   // Minigames: o deck cresce e vira tela de jogo, o touchpad vira controle.
   const minigamesOpen = useMinigames().open;
+  // Placa ESP32 aberta: o menu do Marauder toma o lugar do deck.
+  const marauderOpen = useMarauderMenu().open;
   // Créditos passando no lugar do deck; o touchpad fecha (toque/↑) ou abre o café (↓).
   const creditsOpen = useCredits().open;
   // Hubby aberto: o deck encolhe no painel do topo e o touchpad só fecha (↑).
@@ -64,12 +74,25 @@ export default function Index() {
   const onHubbyItem = deck.item?.key === "hubby";
   // Botão power do Hubby: sempre na home, como um botão físico; some quando
   // outro painel toma o lugar do deck (Proposta 1).
-  const showPower = !recording && !radioOpen && !creditsOpen && !minigamesOpen && !timerOpen;
+  const showPower = !recording && !radioOpen && !creditsOpen && !minigamesOpen && !timerOpen && !marauderOpen;
   // Primeira abertura: o Hubby se apresenta no item dele com tudo bloqueado.
   const onboarding = useOnboarding() !== null;
 
   useEffect(() => {
     void startOnboarding();
+  }, []);
+
+  // Placa ESP32 por perto ao abrir o app: o Hubby avisa na caixa de texto.
+  useEffect(() => {
+    void connectOnLaunch().then((found) => {
+      if (!found) return;
+      showDeckNotice({
+        image: require("../../assets/esp32-girando.gif"),
+        title: "ESP32-S3",
+        text: "Dispositivo encontrado",
+        onPress: openMarauder,
+      });
+    });
   }, []);
 
   useEffect(() => {
@@ -107,6 +130,11 @@ export default function Index() {
         </>
       ) : minigamesOpen ? (
         <MinigamesView titleTop={titleTop} />
+      ) : marauderOpen ? (
+        <>
+          <MarauderPanel style={deckStyle} titleTop={titleTop} />
+          <MarauderTouchpad style={touchpadStyle} />
+        </>
       ) : timerOpen ? (
         <>
           <TimerPanel style={deckStyle} titleTop={titleTop} />

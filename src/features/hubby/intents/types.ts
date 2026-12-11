@@ -12,7 +12,20 @@ export type IntentResult = {
    * de reabrir o app.
    */
   desfazer?: unknown;
+  /**
+   * Resposta de pergunta ("o que tem em Compras?"): abre o painel grande com
+   * o texto e cada resultado tocável, levando pra página onde ele foi achado.
+   */
+  resposta?: { texto: string; resultados: AnswerResult[] };
+  /**
+   * Abre algo que toma o lugar do deck (ex.: um jogo): o Hubby fecha e isso
+   * roda depois. Não fica guardado na atividade.
+   */
+  depois?: () => void;
 };
+
+/** Um resultado da resposta. `link` é uma rota ("/lists/abc"). */
+export type AnswerResult = { titulo: string; detalhe?: string; link: string };
 
 /** Pedido de exemplo e os `args` que o modelo deveria devolver. Vai no prompt. */
 export type IntentExample = { pedido: string; args: unknown; outroPedido?: boolean };

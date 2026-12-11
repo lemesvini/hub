@@ -1,3 +1,4 @@
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { Alert, Linking } from "react-native";
 import VoiceRecorder from "../../../../modules/voice-recorder";
 import { enqueueDiarization } from "../diarization/diarization-queue";
@@ -33,8 +34,21 @@ const initial: RecorderState = {
 let state = initial;
 const listeners = new Set<() => void>();
 
+const KEEP_AWAKE_TAG = "voice-memos";
+
+function isActive(status: RecorderStatus) {
+  return status === "preparing" || status === "recording" || status === "paused" || status === "saving";
+}
+
 function setState(patch: Partial<RecorderState>) {
+  const wasActive = isActive(state.status);
   state = { ...state, ...patch };
+  // Tela sempre acesa durante a gravação (pausada também). No store, e não no
+  // painel, pra valer em qualquer tela do app.
+  const active = isActive(state.status);
+  if (active !== wasActive) {
+    (active ? activateKeepAwakeAsync(KEEP_AWAKE_TAG) : deactivateKeepAwake(KEEP_AWAKE_TAG)).catch(() => {});
+  }
   for (const listener of listeners) listener();
 }
 

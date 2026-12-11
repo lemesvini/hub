@@ -2,6 +2,6 @@
 export { RadioPanel } from "./components/radio-panel";
 export { RadioTouchpad } from "./components/radio-touchpad";
 export { useRadioItem } from "./deck-item";
-export { stopRadio } from "./radio-store";
+export { openRadio, stopRadio } from "./radio-store";
 export { StationSearchScreen } from "./screens/station-search-screen";
 export { useRadio } from "./use-radio";

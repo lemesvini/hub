@@ -1,5 +1,5 @@
 import { openDatabaseSync, type SQLiteDatabase } from "expo-sqlite";
-import type { DiarizationStatus, SpeakerSegment, VoiceMemo } from "../types";
+import type { DiarizationStatus, SpeakerSegment, TranscriptWord, VoiceMemo } from "../types";
 import { deleteAudio } from "./files";
 
 type MemoRow = {
@@ -13,9 +13,10 @@ type MemoRow = {
   /** JSON de SpeakerSegment[]. */
   speakers: string;
   diarization: DiarizationStatus;
+  summary: string | null;
 };
 
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 
 let db: SQLiteDatabase | null = null;
 
@@ -55,7 +56,11 @@ function migrate(db: SQLiteDatabase) {
       ALTER TABLE memos ADD COLUMN diarization TEXT NOT NULL DEFAULT 'none';
     `);
   }
-  // Próximas versões: if (version < 4) { ... }
+  if (version < 4) {
+    // Resumo do Hubby: gerado só quando pedem, guardado pra não gerar de novo.
+    db.execSync(`ALTER TABLE memos ADD COLUMN summary TEXT;`);
+  }
+  // Próximas versões: if (version < 5) { ... }
 
   db.execSync(`PRAGMA user_version = ${DATABASE_VERSION}`);
 }
@@ -70,6 +75,7 @@ function fromRow(row: MemoRow): VoiceMemo {
     words: parseArray(row.words),
     speakers: parseArray(row.speakers),
     diarization: row.diarization,
+    summary: row.summary,
   };
 }
 
@@ -86,7 +92,7 @@ function parseArray<T>(json: string): T[] {
  * Memo novo. Com palavras, já entra "pending" pra separação de falantes; sem
  * palavras não há o que rotular.
  */
-export async function insertMemo(memo: Omit<VoiceMemo, "speakers" | "diarization">) {
+export async function insertMemo(memo: Omit<VoiceMemo, "speakers" | "diarization" | "summary">) {
   const diarization: DiarizationStatus = memo.words.length ? "pending" : "none";
   await getDb().runAsync(
     "INSERT INTO memos (id, created_at, duration_ms, audio_file, transcript, words, diarization) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -99,6 +105,10 @@ export async function insertMemo(memo: Omit<VoiceMemo, "speakers" | "diarization
     diarization,
   );
   return diarization;
+}
+
+export async function setSummary(id: string, summary: string) {
+  await getDb().runAsync("UPDATE memos SET summary = ? WHERE id = ?", summary, id);
 }
 
 /** Só atualiza se o memo ainda existe (apagado no meio: o resultado some). */
@@ -121,6 +131,22 @@ export async function listPendingDiarization() {
 export async function listMemos() {
   const rows = await getDb().getAllAsync<MemoRow>("SELECT * FROM memos ORDER BY created_at DESC");
   return rows.map(fromRow);
+}
+
+/** Memos com transcrição, só com o que a busca do Hubby usa. */
+export async function searchableMemos() {
+  const rows = await getDb().getAllAsync<
+    Pick<MemoRow, "id" | "created_at" | "duration_ms" | "transcript" | "words">
+  >(
+    "SELECT id, created_at, duration_ms, transcript, words FROM memos WHERE transcript != '' ORDER BY created_at DESC",
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    createdAt: r.created_at,
+    durationMs: r.duration_ms,
+    transcript: r.transcript,
+    words: parseArray<TranscriptWord>(r.words),
+  }));
 }
 
 export function getMemoSync(id: string) {

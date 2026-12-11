@@ -1,11 +1,11 @@
-import type { DeckButton, DeckItem } from "@/components/action-deck";
+import type { DeckItem } from "@/components/action-deck";
 import { Text } from "@/components/text";
 import { colors } from "@/theme/colors";
-import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { View } from "react-native";
 import Animated, {
   Easing,
+  FadeIn,
   FadeOut,
   LinearTransition,
   useAnimatedStyle,
@@ -18,23 +18,14 @@ import {
   usePanGesture,
   useTapGesture,
 } from "react-native-gesture-handler";
+import { DeckNoticePill } from "./components/deck-notice-pill";
 import { HubbyFace } from "./components/hubby-face";
+import { pressDeckNotice, useDeckNotice } from "./deck-notice";
 import { openHubby } from "./hubby-store";
 import { DECK_EYES_SCALE } from "./layout";
 import { useModelFile } from "./model/model-files";
 import { isOnboarding, ONBOARDING_LINES, useOnboarding, type OnboardingPhase } from "./onboarding";
 import { deckTap, petEnd, petMove, petStart, useReaction } from "./reactions";
-
-const debug: DeckButton[] = __DEV__
-  ? [
-      {
-        position: "right",
-        icon: "ladybug.fill",
-        title: "Debug",
-        onPress: () => router.push("/hubby-debug"),
-      },
-    ]
-  : [];
 
 /**
  * Só os olhos, um pouco maiores, no centro do deck: é de onde o rosto do painel
@@ -97,10 +88,12 @@ function DeckTouch() {
 /**
  * Caixa de texto embaixo dos olhos (só aparência): o toque abre o Hubby já
  * digitando. Sem o modelo, mostra o progresso do download (ou que falta baixar).
+ * Uma notificação (deck-notice) toma o lugar dela por uns segundos.
  */
 function DeckTextBox() {
   const file = useModelFile();
   const onboarding = useOnboarding();
+  const notice = useDeckNotice();
   if (onboarding) return <OnboardingLine phase={onboarding.phase} shown={onboarding.words} />;
   const label =
     file.status === "ready"
@@ -117,17 +110,23 @@ function DeckTextBox() {
         paddingHorizontal: 16,
       }}
     >
-      <Text
-        numberOfLines={1}
-        style={{
-          color: "rgba(255,255,255,0.35)",
-          fontSize: 13,
-          fontWeight: "600",
-          textAlign: "center",
-        }}
-      >
-        {label}
-      </Text>
+      {notice ? (
+        <DeckNoticePill notice={notice} />
+      ) : (
+        <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: "rgba(255,255,255,0.35)",
+              fontSize: 13,
+              fontWeight: "600",
+              textAlign: "center",
+            }}
+          >
+            {label}
+          </Text>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -197,8 +196,8 @@ function Word({ word, current }: { word: string; current: boolean }) {
 }
 
 /**
- * Item do Hubby no deck (Proposta 4), o primeiro. ↓ ou um toque em qualquer
- * lugar do deck abre o Hubby sem ouvir; a caixa de texto abre já com o teclado.
+ * Item do Hubby no deck (Proposta 4), o primeiro. Um toque no touchpad ou em
+ * qualquer lugar do deck abre o Hubby sem ouvir; a caixa de texto abre já com o teclado.
  * Na tela do deck também dá pra fazer carinho e dar socos (DeckTouch).
  * Ouvir é só pelo botão power.
  */
@@ -208,15 +207,8 @@ export const hubbyItem: DeckItem = {
   description: DeckTextBox,
   overlay: DeckTouch,
   onDescriptionPress: () => {
-    if (!isOnboarding()) openHubby({ typing: true });
+    if (isOnboarding() || pressDeckNotice()) return;
+    openHubby({ typing: true });
   },
-  buttons: [
-    {
-      position: "down",
-      icon: "chevron.down",
-      title: "Abrir",
-      onPress: () => openHubby(),
-    },
-    ...debug,
-  ],
+  onPress: () => openHubby(),
 };

@@ -3,6 +3,7 @@ import { creditsItem } from "@/features/credits";
 import { useFakeCallItem } from "@/features/fake-call";
 import { hubbyItem } from "@/features/hubby";
 import { useListsItem } from "@/features/lists";
+import { marauderItem, useMarauderConnected } from "@/features/marauder";
 import { minigamesItem } from "@/features/minigames";
 import { useRadioItem } from "@/features/radio";
 import { useSpotifyItem } from "@/features/spotify";
@@ -14,7 +15,25 @@ import { voiceMemosItem } from "@/features/voice-memos";
 // ("left" | "right" | "down") e tem `icon` e/ou `title`.
 // É um hook porque alguns itens mudam com o estado (ex.: Login → Sair).
 export function useDeckItems(): DeckItem[] {
-  return [hubbyItem, voiceMemosItem, useListsItem(), useSpotifyItem(), useRadioItem(), useFakeCallItem(), minigamesItem, creditsItem];
+  const boardConnected = useMarauderConnected();
+  const spotifyItem = useSpotifyItem();
+  const radioItem = useRadioItem();
+  const listsItem = useListsItem();
+  const fakeCallItem = useFakeCallItem();
+
+  // O Hubby é a home; a placa ESP32, quando conectada, vem logo depois dele.
+  return [
+    hubbyItem,
+    ...(boardConnected ? [marauderItem] : []),
+    spotifyItem,
+    voiceMemosItem,
+    radioItem,
+    listsItem,
+    minigamesItem,
+    fakeCallItem,
+    ...(boardConnected ? [] : [marauderItem]),
+    creditsItem,
+  ];
 }
 
 // // Os onPress destes ainda são provisórios.

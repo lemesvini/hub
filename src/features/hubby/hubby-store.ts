@@ -20,6 +20,7 @@ import { emitEffect } from "./effects";
 import { resetReaction } from "./reactions";
 import { cancelVoice, startVoice, stopVoice } from "./voice";
 import { getIntents } from "./intents/registry";
+import type { AnswerResult } from "./intents/types";
 import { interpret, warmup } from "./interpreter";
 import { isLoaded, load, release } from "./model/llm";
 import { getModelFileState } from "./model/model-files";
@@ -29,6 +30,9 @@ import { openProgress, powerGrow } from "./layout";
 
 /** Tempo do painel voltando a ser o deck, antes de desmontar. */
 export const CLOSE_MS = 260;
+
+/** Resposta no painel grande; `resultados` vêm das perguntas (com link). */
+export type Answer = { text: string; resultados?: AnswerResult[] };
 
 export type Outcome = "neutro" | "feliz" | "confuso" | "erro";
 
@@ -51,7 +55,7 @@ type State = {
    * tamanho do deck e mostra ela rolando. Some na próxima resposta, no
    * microfone ou no X.
    */
-  answer: string | null;
+  answer: Answer | null;
   outcome: Outcome;
   activities: Activity[];
   /** Aberto pela caixa de texto do item do deck: o campo já abre com o teclado. */
@@ -78,8 +82,9 @@ let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let dismissedAnswer: string | null = null;
 
 function set(patch: Partial<State>) {
-  // Resposta nova: volta ao painel normal até o painel medir que ela não cabe.
-  if ("reply" in patch && patch.reply !== state.reply) {
+  // Resposta nova: volta ao painel normal até o painel medir que ela não cabe
+  // (a não ser que já venha com o painel grande, numa pergunta).
+  if ("reply" in patch && patch.reply !== state.reply && !("answer" in patch)) {
     patch = { ...patch, answer: null };
     dismissedAnswer = null;
   }
@@ -102,14 +107,14 @@ function subscribe(listener: () => void) {
  * Só vale pra resposta atual e fora do microfone.
  */
 export function showLongReply(text: string) {
-  if (state.reply !== text || state.answer === text || state.listening || state.thinking) return;
+  if (state.reply !== text || state.answer || state.listening || state.thinking) return;
   if (dismissedAnswer === text) return;
-  set({ answer: text });
+  set({ answer: { text } });
 }
 
 /** Fecha a resposta longa: o painel volta ao tamanho de sempre. */
 export function closeAnswer() {
-  dismissedAnswer = state.answer;
+  dismissedAnswer = state.answer?.text ?? null;
   set({ answer: null });
 }
 
@@ -142,7 +147,7 @@ export function openHubby(options?: { typing?: boolean }) {
 }
 
 /** ↑ no touchpad: fecha (cancela se estiver ouvindo) e solta o modelo. */
-export function closeHubby() {
+export function closeHubby(then?: () => void) {
   if (!state.open || state.closing) return;
   if (state.listening) void cancelVoice();
   set({ closing: true, listening: false });
@@ -159,6 +164,7 @@ export function closeHubby() {
       typing: false,
     });
     void release();
+    then?.();
   }, CLOSE_MS);
 }
 
@@ -341,9 +347,18 @@ export async function submit(raw = state.input) {
           link: result.link,
           desfazer: result.desfazer,
         });
-        set({ outcome: "feliz", reply: resumo, input: "" });
+        set({
+          outcome: "feliz",
+          reply: resumo,
+          input: "",
+          ...(result.resposta
+            ? { answer: { text: result.resposta.texto, resultados: result.resposta.resultados } }
+            : {}),
+        });
         doneHaptic();
         emitEffect("feliz");
+        // Abre algo no lugar do deck: o Hubby sai primeiro.
+        if (result.depois) closeHubby(result.depois);
       } catch (e) {
         const resumo = e instanceof Error ? e.message : "Deu erro.";
         addActivity({ texto, resumo, intent: r.intent.name, status: "erro" });
@@ -367,7 +382,7 @@ export async function submit(raw = state.input) {
     // Conversa de verdade chega na Etapa 6.
     const reply =
       r.tipo === "conversa"
-        ? "Por enquanto eu só sei anotar nas listas e criar lembretes."
+        ? "Ainda não sei conversar sobre isso."
         : r.tipo === "desconhecido"
           ? "Ainda não sei fazer isso."
           : (r.paraUsuario ?? "Não entendi.");

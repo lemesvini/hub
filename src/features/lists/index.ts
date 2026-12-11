@@ -1,5 +1,10 @@
 // API pública da feature: o resto do app importa só daqui.
-export { defaultRemindListName, listsIntents, shortcutListName } from "./assistant";
+export {
+  defaultRemindListName,
+  listDestinations,
+  listsIntents,
+  shortcutListName,
+} from "./assistant";
 export { useReminderTaps } from "./reminders";
 export { useListsItem } from "./deck-item";
 export { ItemEditScreen } from "./screens/item-edit-screen";

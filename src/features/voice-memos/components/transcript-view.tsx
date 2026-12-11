@@ -15,15 +15,20 @@ type TranscriptViewProps = {
   /** Mostra o destaque (só depois de começar a tocar). */
   highlight: boolean;
   onSeek: (seconds: number) => void;
+  /** Separa por pessoa; false mostra o texto corrido. */
+  bySpeaker: boolean;
 };
 
 /**
  * Transcrição em que cada palavra é tocável: pula o áudio pra ela.
  * Memos sem tempo por palavra (antigos) mostram o texto simples.
  */
-export function TranscriptView({ memo, position, highlight, onSeek }: TranscriptViewProps) {
+export function TranscriptView({ memo, position, highlight, onSeek, bySpeaker }: TranscriptViewProps) {
   // Com 2+ pessoas, um bloco por turno; senão (ou ainda sem trechos), como antes.
-  const turns = useMemo(() => assignSpeakers(memo.words, memo.speakers), [memo.words, memo.speakers]);
+  const turns = useMemo(
+    () => (bySpeaker ? assignSpeakers(memo.words, memo.speakers) : null),
+    [bySpeaker, memo.words, memo.speakers],
+  );
 
   if (memo.words.length === 0) {
     return (

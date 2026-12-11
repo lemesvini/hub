@@ -1,4 +1,5 @@
 // API pública da feature: o resto do app importa só daqui.
+export { memosIntents } from "./assistant";
 export { RecorderPanel } from "./components/recorder-panel";
 export { RecorderTouchpad } from "./components/recorder-touchpad";
 export { voiceMemosItem } from "./deck-item";

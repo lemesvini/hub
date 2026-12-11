@@ -5,14 +5,26 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
-/** Voltar + título grande. `right` vai no canto direito (ex.: apagar). */
-export function ScreenHeader({ title, right }: { title: string; right?: ReactNode }) {
+/**
+ * Voltar + título grande. `right` vai no canto direito (ex.: apagar); `menu`,
+ * entre os botões e o título.
+ */
+export function ScreenHeader({
+  title,
+  right,
+  menu,
+}: {
+  title: string;
+  right?: ReactNode;
+  menu?: ReactNode;
+}) {
   return (
     <View style={{ gap: 20, marginBottom: 20 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <CircleButton icon="chevron.left" label="Voltar" onPress={() => router.back()} />
         {right}
       </View>
+      {menu}
       <Text style={{ color: colors.tinta, fontSize: 32, fontWeight: "700" }}>{title}</Text>
     </View>
   );
